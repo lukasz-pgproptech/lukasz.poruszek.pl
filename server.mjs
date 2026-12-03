@@ -93,14 +93,15 @@ const BASE_WORKSHOP_PRICE = 1200; // PLN
 const BASE_MENTORING_PRICE = 400; // PLN
 
 // Sygnatura HMAC SHA-256 dla API v3 Paynow
-function calculatePaynowSignature(apiKey, signatureKey, idempotencyKey, bodyObj) {
+function calculatePaynowSignature(apiKey, signatureKey, idempotencyKey, bodyObjOrRaw) {
+  const rawBody = typeof bodyObjOrRaw === 'string' ? bodyObjOrRaw : JSON.stringify(bodyObjOrRaw);
   const signaturePayload = {
     headers: {
       'Api-Key': apiKey,
       'Idempotency-Key': idempotencyKey,
     },
     parameters: {},
-    body: bodyObj
+    body: rawBody
   };
   return crypto
     .createHmac('sha256', signatureKey)
