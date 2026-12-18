@@ -1,132 +1,94 @@
 # POLITYKA PRYWATNOŚCI I INFORMACJA O PLIKACH COOKIES
 
-*Wersja dokumentu: 1.0*  
-*Data wejścia w życie: 13 listopada 2026 r.*  
+*Wersja dokumentu: 1.1*  
+*Data wejścia w życie: 17 grudnia 2026 r.*  
 *Serwis internetowy: [https://lukasz.poruszek.pl](https://lukasz.poruszek.pl)*  
 
 ---
 
-## § 1. POSTANOWIENIA OGÓLNE I TOŻSAMOŚĆ ADMINISTRATORA
+## § 1. ADMINISTRATOR DANYCH OSOBOWYCH (ADO)
 
-1. Niniejsza Polityka Prywatności określa zasady przetwarzania i ochrony danych osobowych Użytkowników oraz Klientów korzystających z serwisu internetowego **https://lukasz.poruszek.pl** (zwanego dalej **„Serwisem”**) oraz procedury rezerwacji usług Warsztatów AI i Mentoringu.
-2. Administratorem danych osobowych (w rozumieniu art. 4 pkt 7 Rozporządzenia Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia 27 kwietnia 2016 r. – zwanego dalej **„RODO”**) jest:  
+1. Niniejsza Polityka Prywatności określa zasady przetwarzania i ochrony danych osobowych Użytkowników oraz Klientów korzystających z serwisu internetowego **https://lukasz.poruszek.pl** (zwanego dalej **„Serwisem”**).
+2. Administratorem danych osobowych w rozumieniu art. 4 pkt 7 Rozporządzenia Parlamentu Europejskiego i Rady (UE) 2016/679 (RODO) jest:  
    **POLSKA GRUPA PROPTECH SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ**  
-   z siedzibą w Radomiu, ul. Jacka Malczewskiego 29, 26-600 Radom,  
-   wpisana do rejestru przedsiębiorców Krajowego Rejestru Sądowego pod numerem **KRS: 0000922442**,  
-   posiadająca **NIP: 7963033913**, **REGON: 389965030**,  
-   adres e-mail: **kontakt@pgproptech.com**,  
-   zwana dalej **„Administratorem”**.
-3. Administrator przykłada szczególną wagę do ochrony prywatności i bezpieczeństwa danych osób odwiedzających Serwis. Dane osobowe są przetwarzane zgodnie z RODO, ustawą z dnia 10 maja 2018 r. o ochronie danych osobowych oraz ustawą z dnia 18 lipca 2002 r. o świadczeniu usług drogą elektroniczną.
+   Siedziba: ul. Jacka Malczewskiego 29, 26-600 Radom, Polska  
+   KRS: **0001147224** | NIP: **7963033913** | REGON: **540528562**  
+   Adres e-mail: **kontakt@pgproptech.com**  
+   Telefon kontaktowy: **+48 509 509 666**
 
 ---
 
-## § 2. CELE I PODSTAWY PRAWNE PRZETWARZANIA DANYCH
+## § 2. SPOSÓB ZBIERANIA, CELE, ZAKRES I PODSTAWY PRAWNE PRZETWARZANIA DANYCH
 
-Administrator przetwarza dane osobowe w następujących celach i w oparciu o następujące podstawy prawne:
-
-1. **Zawarcie i realizacja Umowy o świadczenie usług (Warsztaty AI, Mentoring 1:1):**  
-   * *Podstawa prawna:* art. 6 ust. 1 lit. b RODO (niezbędność do wykonania umowy lub podjęcia działań przed jej zawarciem na żądanie osoby, której dane dotyczą).  
-   * *Zakres danych:* imię i nazwisko, adres poczty elektronicznej (e-mail), numer telefonu, dane firmy (nazwa, NIP, adres siedziby), wybrany termin lub grupa warsztatowa, historia rozliczeń.
-2. **Wypełnienie obowiązków prawnych, podatkowych i księgowych:**  
-   * *Podstawa prawna:* art. 6 ust. 1 lit. c RODO w zw. z przepisami ustawy o rachunkowości, ustawy o podatku od towarów i usług oraz przepisami o Krajowym Systemie e-Faktur (KSeF).  
-   * *Zakres danych:* dane widniejące na fakturach proforma oraz fakturach VAT (NIP, nazwa nabywcy, adres, numer rachunku bankowego, kwota transakcji).
-3. **Komunikacja, obsługa zapytań oraz lista rezerwowa / propozycja terminu:**  
-   * *Podstawa prawna:* art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes Administratora polegający na bieżącym kontakcie z osobami zainteresowanymi ofertą, koordynacji terminów i udzielaniu odpowiedzi na pytania merytoryczne).  
-   * *Zakres danych:* adres e-mail, imię, treść przesłanej wiadomości lub uwagi do terminu.
-4. **Ustalenie, dochodzenie lub obrona przed roszczeniami prawnymi:**  
-   * *Podstawa prawna:* art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes Administratora polegający na zabezpieczeniu praw i obronie interesów majątkowych).
-5. **Marketing bezpośredni i przesyłanie informacji edukacyjnych (Newsletter / Baza wiedzy):**  
-   * *Podstawa prawna:* art. 6 ust. 1 lit. a RODO (dobrowolna zgoda Użytkownika) w zw. z art. 10 ustawy o świadczeniu usług drogą elektroniczną.
+1. **Sposób zbierania danych:** Dane osobowe zbierane są bezpośrednio od Użytkowników i Klientów poprzez interaktywne formularze w Serwisie (formularz rezerwacji Warsztatów AI, formularz rezerwacji Mentoringu 1:1, formularz listy rezerwowej oraz propozycji terminu), korespondencję e-mail, a w przypadku podania numeru NIP przez przedsiębiorcę – również poprzez automatyczne pobranie danych rejestrowych z publicznego wykazu podatników VAT Ministerstwa Finansów (Biała Lista VAT). Dane techniczne i analityczne mogą być zbierane automatycznie w trakcie korzystania z Serwisu (z zastrzeżeniem zgód na pliki cookies).
+2. **Dobrowolność podania danych:** Podanie danych osobowych w formularzu rezerwacji jest dobrowolne, lecz niezbędne do zawarcia i wykonania Umowy oraz wystawienia faktury VAT.
+3. **Cele, zakres danych i podstawy prawne przetwarzania:**
+   * **Zawarcie i realizacja Umowy (Warsztaty AI, Mentoring 1:1):** art. 6 ust. 1 lit. b RODO. *Zakres danych:* imię i nazwisko, adres e-mail, ewentualny numer telefonu, nazwa firmy, adres, NIP, wybrany termin/grupa, historia płatności;
+   * **Wypełnienie obowiązków podatkowo-księgowych (proformy, faktury VAT, KSeF):** art. 6 ust. 1 lit. c RODO. *Zakres danych:* dane nabywcy z faktury (imię i nazwisko / nazwa firmy, adres, NIP, adres e-mail, kwota i przedmiot transakcji);
+   * **Obsługa zapytań, listy rezerwowej i propozycji terminów:** art. 6 ust. 1 lit. f RODO. *Zakres danych:* adres e-mail, imię, treść notatki/zapytania;
+   * **Ustalenie, dochodzenie lub obrona przed roszczeniami:** art. 6 ust. 1 lit. f RODO. *Zakres danych:* dane identyfikacyjne, kontaktowe, treść korespondencji, historia płatności i zgód;
+   * **Analityka ruchu, pomiar skuteczności kampanii reklamowych Google Ads oraz marketing bezpośredni:** art. 6 ust. 1 lit. a RODO (wyłącznie na podstawie dobrowolnej zgody wyrażonej w banerze cookies lub w formularzu). *Zakres danych:* identyfikatory cookies, adres IP (anonimizowany), zdarzenia w lejku rezerwacji, identyfikator kampanii/kliknięcia (`gclid`, parametry UTM).
 
 ---
 
-## § 3. ODBIORCY DANYCH OSOBOWYCH
+## § 3. ODBIORCY DANYCH OSOBOWYCH ORAZ PRZEKAZYWANIE POZA EOG
 
-Administrator nie odsprzedaje, nie udostępnia komercyjnie ani nie przekazuje danych osobowych Użytkowników nieuprawnionym podmiotom trzecim. Dane mogą być powierzane do przetwarzania wyłącznie zaufanym partnerom technologicznym na podstawie umów powierzenia przetwarzania danych (DPA) lub przepisów prawa:
-
-1. **Dostawcy infrastruktury serwerowej i brzegowej:**  
-   * **Cloudflare, Inc.** – hosting brzegowy (Cloudflare Pages, Workers, KV), certyfikacja SSL/TLS oraz ochrona przed atakami DDoS.
-2. **Dostawcy usług poczty elektronicznej i powiadomień:**  
-   * **Resend, Inc.** – zautomatyzowana wysyłka e-maili transakcyjnych (potwierdzenia rezerwacji, proformy, linki dostępowe do spotkań).
-3. **Instytucje bankowe i operatorzy płatności:**  
-   * **mBank S.A.** – obsługa rachunku bankowego i weryfikacja przelewów;  
-   * Operatorzy bramek szybkich płatności (w przypadku wyboru płatności elektronicznej).
-4. **Organy państwowe i administracja skarbowa:**  
-   * **Ministerstwo Finansów (KSeF)** – rejestracja faktur elektronicznych w myśl obowiązujących przepisów prawa.
-5. **Dostawcy platform wideokonferencyjnych:**  
-   * **Google LLC (Google Meet / Workspace)** – bezpieczne środowisko realizacji sesji online na żywo.
-6. **Kancelaria prawna i biuro rachunkowo-księgowe** świadczące usługi doradztwa i księgowości na rzecz Administratora.
+1. Administrator nie odsprzedaje danych osobowych. Dane mogą być przekazywane wyłącznie zaufanym odbiorcom i podmiotom przetwarzającym:
+   * **Cloudflare, Inc.** – hosting brzegowy (Cloudflare Pages, Workers, KV), certyfikacja SSL/TLS, ochrona WAF/DDoS. *Przekazywane dane:* dane techniczne ruchu oraz dane rezerwacji zapisywane w bazie KV;
+   * **mElements S.A. (operator płatności Paynow)** oraz **mBank S.A.** – obsługa płatności elektronicznych (BLIK, pay-by-link, karty płatnicze) oraz rozliczenia na rachunku bankowym. *Przekazywane dane:* imię i nazwisko, adres e-mail, opcjonalnie numer telefonu, kwota, waluta, opis i identyfikator zamówienia;
+   * **Resend, Inc.** – wysyłka e-maili transakcyjnych (potwierdzenia rezerwacji, potwierdzenia zgód, faktury, linki). *Przekazywane dane:* imię i nazwisko, adres e-mail, treść wiadomości i załączona faktura;
+   * **Cal.com, Inc.** – synchronizacja kalendarza rezerwacji i slotów czasowych. *Przekazywane dane:* imię i nazwisko, adres e-mail, strefa czasowa, wybrany termin oraz notatka o rezerwacji;
+   * **Google LLC** – platforma wideokonferencyjna Google Meet (realizacja sesji online) oraz – w razie wyrażenia zgody na cookies analityczno-marketingowe – usługi Google Analytics 4 i Google Ads. *Przekazywane dane:* imię/nick i e-mail uczestnika spotkania (Google Meet) oraz zanonimizowane dane o zdarzeniach i identyfikatory cookies (GA4 / Google Ads);
+   * **Ministerstwo Finansów (KSeF)** – rejestracja faktur elektronicznych. *Przekazywane dane:* pełne dane nabywcy i sprzedawcy wymagane schematem FA(2);
+   * **Biuro rachunkowo-księgowe** obsługujące Administratora. *Przekazywane dane:* dokumenty sprzedażowe i faktury VAT.
+2. W związku z korzystaniem z usług dostawców chmurowych z siedzibą w USA (Cloudflare, Inc., Resend, Inc., Google LLC, Cal.com, Inc.), dane mogą być przekazywane poza EOG w oparciu o program **EU-US Data Privacy Framework (DPF)** lub Standardowe Klauzule Umowne (SCC).
 
 ---
 
-## § 4. PRZEKAZYWANIE DANYCH POZA EUROPEJSKI OBSZAR GOSPODARCZY (EOG)
+## § 4. INFORMACJA O PLIKACH COOKIES I PODOBNYCH TECHNOLOGIACH
 
-1. Administrator co do zasady przetwarza dane w granicach Europejskiego Obszaru Gospodarczego.
-2. W związku z korzystaniem z usług niektórych globalnych dostawców technologii chmurowych (m.in. Cloudflare, Inc., Resend, Inc., Google LLC), dane mogą być przekazywane do Stanów Zjednoczonych.
-3. Przekazywanie danych odbywa się z zachowaniem najwyższych standardów prawnych, w szczególności w oparciu o:
-   * Program **EU-US Data Privacy Framework** (decyzja wykonawcza Komisji Europejskiej z dnia 10 lipca 2023 r. stwierdzająca odpowiedni stopień ochrony danych w USA);
-   * Standardowe Klauzule Umowne (Standard Contractual Clauses – SCC) przyjęte przez Komisję Europejską.
+1. **Definicja plików cookies:** Pliki cookies („ciasteczka”) to niewielkie pliki tekstowe zapisywane przez przeglądarkę internetową w pamięci urządzenia końcowego Użytkownika podczas odwiedzania Serwisu. Serwis wykorzystuje również pamięć lokalną przeglądarki (`Local Storage` / `Session Storage`).
+2. **Sposób zbierania i cele wykorzystania:**
+   * **Niezbędne mechanizmy techniczne (bez zgody – art. 399 Prawa komunikacji elektronicznej):** pamięć `Local Storage` / `Session Storage` oraz techniczne cookies zapewniające prawidłowe działanie silnika 3D WebGL, zapamiętanie kroków formularza rezerwacji, zapisanie wyboru w banerze cookies (`lp_cookie_consent`) oraz ochronę bezpieczeństwa/antyspamową WAF (Cloudflare);
+   * **Analityczne i marketingowe cookies (wyłącznie po wyrażeniu zgody w banerze):** pliki cookies oraz mechanizmy pomiarowe Google Analytics 4 i Google Ads (Consent Mode v2), służące do analizy skuteczności kampanii reklamowych oraz badania, na którym etapie lejka rezerwacji Użytkownicy kończą lub przerywają zamówienie.
+3. **Lista podmiotów mogących wykorzystywać pliki cookies:**
+   * **Polska Grupa Proptech Sp. z o.o.** (niezbędne dane sesyjne i preferencje zgód);
+   * **Cloudflare, Inc.** (techniczne cookies bezpieczeństwa WAF/bot-management);
+   * **mElements S.A. (Paynow)** (cookies sesyjne w domenie bramki płatniczej po przekierowaniu do płatności);
+   * **Google LLC** (Google Analytics 4 i Google Ads – wyłącznie po udzieleniu zgody w banerze cookies, oraz zasoby techniczne Google Meet / awatarów).
+4. **Możliwość i sposób włączenia/wyłączenia plików cookies:**
+   * Użytkownik może w każdej chwili wyrazić zgodę, odmówić zgody lub zmienić swoje preferencje dotyczące cookies analitycznych i marketingowych za pomocą banera zgody oraz linku *„Ustawienia cookies”* dostępnego w Serwisie;
+   * Użytkownik może również samodzielnie włączyć, ograniczyć, zablokować lub usunąć pliki cookies w ustawieniach swojej przeglądarki internetowej (Chrome, Firefox, Safari, Edge).
 
 ---
 
-## § 5. OKRES PRZECHOWYWANIA DANYCH (RETENCJA)
+## § 5. OKRES PRZECHOWYWANIA DANYCH I ICH USUWANIE
 
-Administrator przechowuje dane osobowe przez okres niezbędny do realizacji celów, dla których zostały zebrane:
-* **Dane transakcyjne i realizacja umowy:** przez czas trwania umowy oraz do momentu przedawnienia potencjalnych roszczeń cywilnoprawnych (zgodnie z Kodeksem cywilnym: 3 lata dla roszczeń związanych z działalnością gospodarczą, 6 lat dla roszczeń ogólnych).
-* **Dane rozliczeniowe, podatkowe i księgowe:** przez okres 5 lat, licząc od końca roku kalendarzowego, w którym upłynął termin płatności podatku (zgodnie z przepisami Ordynacji podatkowej).
-* **Korespondencja, formularze kontaktowe i zapytania o wolne sloty:** przez czas niezbędny do obsługi danego zapytania lub do momentu wniesienia skutecznego sprzeciwu.
-* **Dane przetwarzane na podstawie zgody (np. newsletter):** do momentu wycofania zgody przez Użytkownika.
+1. Dane osobowe przechowywane są przez okres:
+   * Dane transakcyjne i dotyczące zawartych umów – przez czas trwania umowy oraz do upływu okresu przedawnienia roszczeń cywilnoprawnych (3 lata dla działalności gospodarczej, 6 lat dla roszczeń ogólnych);
+   * Dane księgowo-fakturowe – przez okres 5 lat od końca roku kalendarzowego, w którym upłynął termin płatności podatku;
+   * Korespondencja i zapytania o terminy – do momentu zakończenia kontaktu lub wniesienia skutecznego sprzeciwu;
+   * Dane przetwarzane na podstawie zgody (analityka, marketing) – do czasu wycofania zgody lub wygaśnięcia plików cookies (maksymalnie 14 miesięcy w GA4).
+2. **Co dzieje się z danymi po upływie okresu przechowywania:** Po upływie wskazanych okresów retencji dane osobowe są niezwłocznie i **trwale usuwane** ze wszystkich aktywnych baz danych (w tym Cloudflare KV) i skrzynek pocztowych albo poddawane **nieodwracalnej anonimizacji** (w celach wyłącznie statystycznych).
 
 ---
 
 ## § 6. PRAWA OSÓB, KTÓRYCH DANE DOTYCZĄ
 
-Każdej osobie, której dane dotyczą, przysługują następujące prawa wynikające z RODO:
-1. **Prawo dostępu do danych (art. 15 RODO):** prawo do uzyskania informacji, czy dane są przetwarzane, oraz otrzymania ich kopii.
-2. **Prawo do sprostowania danych (art. 16 RODO):** prawo do żądania niezwłocznego poprawienia nieprawidłowych lub uzupełnienia niekompletnych danych.
-3. **Prawo do usunięcia danych („prawo do bycia zapomnianym” – art. 17 RODO):** prawo żądania usunięcia danych m.in. w sytuacji, gdy dane nie są już niezbędne do celów, w których zostały zebrane, lub po wycofaniu zgody.
-4. **Prawo do ograniczenia przetwarzania (art. 18 RODO):** prawo do czasowego wstrzymania operacji na danych w przypadkach określonych w przepisach.
-5. **Prawo do przenoszenia danych (art. 20 RODO):** prawo do otrzymania swoich danych w ustrukturyzowanym, powszechnie używanym formacie nadającym się do odczytu maszynowego (np. JSON, CSV).
-6. **Prawo do sprzeciwu (art. 21 RODO):** prawo do wniesienia w dowolnym momencie sprzeciwu wobec przetwarzania danych opartego na prawnie uzasadnionym interesie Administratora (art. 6 ust. 1 lit. f RODO).
-7. **Prawo do cofnięcia zgody:** w zakresie, w jakim przetwarzanie opiera się na zgodzie, Użytkownik ma prawo cofnąć zgodę w dowolnym momencie, bez wpływu na zgodność z prawem przetwarzania przed jej cofnięciem.
-8. **Prawo wniesienia skargi do organu nadzorczego:** Jeśli Użytkownik uzna, że przetwarzanie jego danych narusza przepisy RODO, przysługuje mu prawo wniesienia skargi do:  
-   **Prezesa Urzędu Ochrony Danych Osobowych (PUODO)**  
-   ul. Stawki 2, 00-193 Warszawa  
-   strona internetowa: [https://uodo.gov.pl](https://uodo.gov.pl).
+Każdej osobie, której dane dotyczą, przysługują prawa wynikające z RODO:
+1. Prawo dostępu do danych (art. 15 RODO);
+2. Prawo do sprostowania / modyfikacji danych (art. 16 RODO);
+3. Prawo do usunięcia danych („prawo do bycia zapomnianym” – art. 17 RODO);
+4. Prawo do ograniczenia przetwarzania (art. 18 RODO);
+5. Prawo do przenoszenia danych (art. 20 RODO);
+6. Prawo do sprzeciwu (art. 21 RODO);
+7. Prawo do cofnięcia zgody w dowolnym momencie (art. 7 ust. 3 RODO);
+8. Prawo wniesienia skargi do organu nadzorczego: **Prezes Urzędu Ochrony Danych Osobowych (PUODO)**, ul. Stawki 2, 00-193 Warszawa.
 
-W celu realizacji swoich praw wystarczy przesłać stosowne oświadczenie na adres e-mail: **kontakt@pgproptech.com**.
+Kontakt w celu realizacji praw: **kontakt@pgproptech.com** lub telefonicznie: **+48 509 509 666**.
 
 ---
 
-## § 7. FILOZOFIA PRIVACY-FIRST, PLIKI COOKIES I PAMIĘĆ LOKALNA
+## § 7. BEZPIECZEŃSTWO DANYCH
 
-1. Serwis internetowy https://lukasz.poruszek.pl został zbudowany w myśl zasady **Privacy-First (Prywatność z założenia)**.
-2. **Brak inwazyjnych ciasteczek śledzących:**
-   * Serwis **nie instaluje żadnych ciasteczek marketingowych, reklamowych ani profilujących firm trzecich** (np. Meta/Facebook Pixel, TikTok Pixel, Google Ads Remarketing).
-   * Serwis **nie stosuje narzędzi nagrywających sesje użytkowników, map cieplnych ani keyloggerów** (takich jak Hotjar czy CrazyEgg).
-3. **Stosowanie technologii niezbędnych (Essential):**
-   * Serwis korzysta wyłącznie z pamięci podręcznej przeglądarki (Local Storage / Session Storage) oraz technicznych mechanizmów pamięci krótkotrwałej, które są bezwzględnie konieczne do prawidłowego działania strony:
-     * przechowywanie stanu interaktywnej sceny 3D WebGL (Three.js);
-     * pamięć podręczna kroków modalu rezerwacji i kalkulatora cen;
-     * zapamiętanie ustawień wyciszenia dźwięku lub preferencji widoku.
-4. **Brak konieczności wyświetlania banera cookies:**  
-   Zgodnie z art. 173 ust. 3 ustawy z dnia 16 lipca 2004 r. Prawo telekomunikacyjne oraz wytycznymi Europejskiej Rady Ochrony Danych (EROD), stosowanie pamięci podręcznej i plików cookies wyłącznie w celach technicznych niezbędnych do transmisji komunikatu lub dostarczenia żądanej przez użytkownika usługi telekomunikacyjnej **nie wymaga uprzedniej zgody Użytkownika**. W związku z tym Serwis jest wolny od inwazyjnych banerów cookies utrudniających korzystanie ze strony.
-5. **Zarządzanie ustawieniami w przeglądarce:**  
-   Użytkownik może w każdej chwili samodzielnie zmienić ustawienia dotyczące cookies w swojej przeglądarce internetowej (zablokować ich zapisywanie lub wyczyścić dotychczas zapisaną pamięć podręczną). Wyłączenie pamięci lokalnej może wpłynąć na płynność animacji trójwymiarowych WebGL.
-
----
-
-## § 8. BEZPIECZEŃSTWO DANYCH
-
-1. Administrator stosuje zaawansowane środki techniczne i organizacyjne zapewniające ochronę przetwarzanych danych osobowych, adekwatne do zagrożeń oraz kategorii danych objętych ochroną.
-2. W szczególności stosowane są:
-   * szyfrowanie transmisji danych za pomocą nowoczesnych protokołów SSL/TLS (HTTPS);
-   * ochrona przed atakami Denial of Service (DDoS) oraz zaporę sieciową WAF na poziomie węzłów brzegowych Cloudflare;
-   * ścisła kontrola dostępu do danych osobowych (dostęp mają wyłącznie upoważnione osoby o zweryfikowanej tożsamości z uwierzytelnianiem dwuskładnikowym 2FA).
-
----
-
-## § 9. ZMIANY POLITYKI PRYWATNOŚCI
-
-1. Administrator zastrzega sobie prawo do aktualizacji niniejszej Polityki Prywatności w przypadku zmian w przepisach prawa, wdrożenia nowych funkcji technologicznych lub zmian u podwykonawców.
-2. Zaktualizowana wersja dokumentu będzie publikowana pod adresem [https://lukasz.poruszek.pl/polityka-prywatnosci](https://lukasz.poruszek.pl/polityka-prywatnosci) ze wskazaniem nowej daty wejścia w życie.
+Administrator stosuje nowoczesne środki ochrony danych, w tym pełne szyfrowanie połączenia protokołem SSL/TLS (HTTPS), zaporę sieciową WAF i ochronę anty-DDoS węzłów brzegowych oraz uwierzytelnianie dwuskładnikowe (2FA) do systemów zarządzania.

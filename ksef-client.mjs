@@ -186,7 +186,7 @@ export async function createAndRegisterInvoice(orderData) {
 
   const items = [
     {
-      name: `Warsztaty AI - ${orderData.group || 'Edycja 2026/2027'}`,
+      name: orderData.itemName || orderData.group || 'Usługa szkoleniowa',
       quantity: 1,
       unitNetto: netto,
       totalNetto: netto,

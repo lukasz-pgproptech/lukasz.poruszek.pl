@@ -129,6 +129,212 @@
                 color: white;
                 font-size: 18px;
             }
+
+            /* Dyskretny stały HUD prawno-płatniczy na głównej scenie 3D (w pętli) */
+            .legal-payment-hud {
+                position: fixed;
+                left: max(20px, env(safe-area-inset-left, 20px));
+                right: max(20px, env(safe-area-inset-right, 20px));
+                bottom: max(14px, env(safe-area-inset-bottom, 14px));
+                z-index: 45;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 10px 18px;
+                pointer-events: none;
+                opacity: 0.72;
+                transition: opacity 0.25s ease, transform 0.25s ease;
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            }
+
+            .legal-payment-hud:hover {
+                opacity: 1;
+            }
+
+            .legal-payment-hud__left,
+            .legal-payment-hud__right {
+                display: inline-flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 10px;
+                pointer-events: auto;
+                background: rgba(4, 10, 8, 0.58);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 999px;
+                padding: 6px 14px;
+            }
+
+            .legal-payment-hud__link {
+                color: rgba(255, 255, 255, 0.78);
+                text-decoration: none;
+                font-size: 11px;
+                font-weight: 500;
+                letter-spacing: 0.03em;
+                transition: color 0.2s ease;
+                background: none;
+                border: none;
+                padding: 0;
+                cursor: pointer;
+                font-family: inherit;
+            }
+
+            .legal-payment-hud__link:hover {
+                color: #00e599;
+            }
+
+            .legal-payment-hud__sep {
+                color: rgba(255, 255, 255, 0.25);
+                font-size: 10px;
+                user-select: none;
+            }
+
+            .legal-payment-hud__logo-paynow {
+                height: 15px;
+                width: auto;
+                display: block;
+            }
+
+            .legal-payment-hud__logo-card {
+                height: 15px;
+                width: auto;
+                display: block;
+            }
+
+            body.is-modal-open .legal-payment-hud,
+            body.is-menu-open .legal-payment-hud,
+            body:has(.products-view-container.is-detail-view) .legal-payment-hud {
+                opacity: 0 !important;
+                pointer-events: none !important;
+            }
+
+            @media (max-width: 768px) {
+                .legal-payment-hud {
+                    justify-content: center;
+                    gap: 6px;
+                    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+                }
+                .legal-payment-hud__left,
+                .legal-payment-hud__right {
+                    padding: 4px 10px;
+                    gap: 7px;
+                }
+                .legal-payment-hud__link {
+                    font-size: 10px;
+                }
+                .legal-payment-hud__logo-paynow,
+                .legal-payment-hud__logo-card {
+                    height: 13px;
+                }
+            }
+
+            /* Baner zgody na cookies (Google Consent Mode v2) */
+            .lp-cookie-banner {
+                position: fixed;
+                right: 20px;
+                bottom: 58px;
+                z-index: 250;
+                max-width: 400px;
+                width: calc(100vw - 40px);
+                background: rgba(8, 14, 12, 0.92);
+                backdrop-filter: blur(18px);
+                -webkit-backdrop-filter: blur(18px);
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                border-radius: 14px;
+                padding: 16px 18px;
+                color: #f0f4f2;
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+                opacity: 0;
+                visibility: hidden;
+                transform: translateY(14px);
+                transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease;
+            }
+
+            .lp-cookie-banner.is-visible {
+                opacity: 1;
+                visibility: visible;
+                transform: translateY(0);
+            }
+
+            .lp-cookie-banner__title {
+                font-size: 13px;
+                font-weight: 700;
+                color: #ffffff;
+                margin-bottom: 6px;
+            }
+
+            .lp-cookie-banner__text {
+                font-size: 11.5px;
+                line-height: 1.5;
+                color: rgba(240, 244, 242, 0.72);
+                margin-bottom: 12px;
+            }
+
+            .lp-cookie-banner__text a {
+                color: #00e599;
+                text-decoration: underline;
+            }
+
+            .lp-cookie-banner__actions {
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+
+            .lp-cookie-btn {
+                flex: 1;
+                min-width: 120px;
+                padding: 8px 12px;
+                border-radius: 8px;
+                font-size: 11.5px;
+                font-weight: 600;
+                cursor: pointer;
+                font-family: inherit;
+                transition: all 0.2s ease;
+            }
+
+            .lp-cookie-btn--accept {
+                background: #00e599;
+                color: #020504;
+                border: 1px solid #00e599;
+            }
+
+            .lp-cookie-btn--accept:hover {
+                background: #1bf2aa;
+            }
+
+            .lp-cookie-btn--reject {
+                background: rgba(255, 255, 255, 0.06);
+                color: #ffffff;
+                border: 1px solid rgba(255, 255, 255, 0.18);
+            }
+
+            .lp-cookie-btn--reject:hover {
+                border-color: rgba(255, 255, 255, 0.4);
+            }
+
+            .modal-payment-logos {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 8px;
+                padding: 7px 10px;
+                background: #0f172a;
+                border-radius: 8px;
+                font-size: 10.5px;
+                color: rgba(255, 255, 255, 0.8);
+            }
+
+            .modal-payment-logos img {
+                height: 15px;
+                width: auto;
+                display: block;
+            }
         </style>
     </head>
 
@@ -338,7 +544,7 @@
                             <span class="label-short">Biznes</span>
                             <span class="event-badge">OSOBA</span>
                         </span>
-                        <span class="event-meta">90 min • Indywidualna sesja 1:1</span>
+                        <span class="event-meta">90 min • 400 PLN brutto • Sesja 1:1</span>
                     </button>
 
                     <button class="event-type-btn" id="btn-opt2" type="button" onclick="switchBookingTab('kariera')">
@@ -347,7 +553,7 @@
                             <span class="label-short">Kariera</span>
                             <span class="event-badge">OSOBA</span>
                         </span>
-                        <span class="event-meta">90 min • Indywidualna sesja 1:1</span>
+                        <span class="event-meta">90 min • 400 PLN brutto • Sesja 1:1</span>
                     </button>
 
                     <button class="event-type-btn" id="btn-opt3" type="button" onclick="switchBookingTab('warsztaty')">
@@ -356,7 +562,7 @@
                             <span class="label-short">Warsztaty</span>
                             <span class="event-badge">GRUPA</span>
                         </span>
-                        <span class="event-meta">6 spotkań × 2h • Grupa warsztatowa</span>
+                        <span class="event-meta">6 spotkań × 2h • 1 200 PLN brutto</span>
                     </button>
                 </nav>
 
@@ -444,18 +650,42 @@
                 <!-- WIDOK 2: WARSZTATY AI -->
                 <div class="workshop-container" id="workshop-view">
                     <header class="workshop-group-header">
-                        <div class="workshop-group-pills">
-                            <span class="workshop-section-title">Wybór grupy:</span>
-                            <div class="workshop-group-pill active" id="ws-pill-dec" role="button" tabindex="0" onclick="switchWorkshopGroup('december')">
-                                <span class="workshop-dot"></span>
-                                <span>Grupa grudniowa (start 1.12)</span>
-                            </div>
-                            <div class="workshop-group-pill" id="ws-pill-jan" role="button" tabindex="0" onclick="switchWorkshopGroup('january')">
-                                <span class="workshop-dot"></span>
-                                <span>Grupa styczniowa (start 12.01)</span>
-                            </div>
+                        <div class="workshop-group-topbar">
+                            <span class="workshop-section-title">Wybierz grupę warsztatową</span>
+                            <span class="workshop-status-tag" id="ws-group-status">Status: Zapisy otwarte</span>
                         </div>
-                        <span class="workshop-status-tag" id="ws-group-status">Status: Zapisy otwarte</span>
+                        <div class="workshop-group-pills" role="radiogroup" aria-label="Wybór grupy warsztatowej">
+                            <button type="button" class="workshop-group-pill active" id="ws-pill-jan" role="radio" aria-checked="true" onclick="switchWorkshopGroup('january')">
+                                <span class="wg-card-top">
+                                    <span class="wg-title-row">
+                                        <span class="workshop-dot"></span>
+                                        <span class="wg-name">Styczeń I</span>
+                                    </span>
+                                    <span class="wg-badge wg-badge-open" id="ws-badge-jan">Otwarta</span>
+                                </span>
+                                <span class="wg-meta">Start 12.01 · Wtorki 19:00</span>
+                            </button>
+                            <button type="button" class="workshop-group-pill" id="ws-pill-jan2" role="radio" aria-checked="false" onclick="switchWorkshopGroup('january2')">
+                                <span class="wg-card-top">
+                                    <span class="wg-title-row">
+                                        <span class="workshop-dot"></span>
+                                        <span class="wg-name">Styczeń II</span>
+                                    </span>
+                                    <span class="wg-badge wg-badge-open" id="ws-badge-jan2">Otwarta</span>
+                                </span>
+                                <span class="wg-meta">Start 13.01 · Środy 19:00</span>
+                            </button>
+                            <button type="button" class="workshop-group-pill" id="ws-pill-jan3" role="radio" aria-checked="false" onclick="switchWorkshopGroup('january3')">
+                                <span class="wg-card-top">
+                                    <span class="wg-title-row">
+                                        <span class="workshop-dot"></span>
+                                        <span class="wg-name">Styczeń III</span>
+                                    </span>
+                                    <span class="wg-badge wg-badge-open" id="ws-badge-jan3">Otwarta</span>
+                                </span>
+                                <span class="wg-meta">Start 14.01 · Czwartki 19:00</span>
+                            </button>
+                        </div>
                     </header>
 
                     <!-- KROK 1: HARMONOGRAM + SZYBKI START (E-MAIL, KOD, CENA) -->
@@ -464,27 +694,27 @@
                             <h3 class="workshop-section-title" id="ws-schedule-title">Harmonogram cyklu (wtorki 19:00 – 21:00)</h3>
                             <div class="schedule-list" id="ws-schedule-list">
                                 <div class="schedule-item">
-                                    <span class="schedule-date"><span class="schedule-num">01</span> 1 grudnia 2026</span>
+                                    <span class="schedule-date"><span class="schedule-num">01</span> 12 stycznia 2027</span>
                                     <span class="schedule-time">19:00 – 21:00 (Start cyklu)</span>
                                 </div>
                                 <div class="schedule-item">
-                                    <span class="schedule-date"><span class="schedule-num">02</span> 8 grudnia 2026</span>
+                                    <span class="schedule-date"><span class="schedule-num">02</span> 19 stycznia 2027</span>
                                     <span class="schedule-time">19:00 – 21:00</span>
                                 </div>
                                 <div class="schedule-item">
-                                    <span class="schedule-date"><span class="schedule-num">03</span> 15 grudnia 2026</span>
+                                    <span class="schedule-date"><span class="schedule-num">03</span> 26 stycznia 2027</span>
                                     <span class="schedule-time">19:00 – 21:00</span>
                                 </div>
                                 <div class="schedule-item">
-                                    <span class="schedule-date"><span class="schedule-num">04</span> 22 grudnia 2026</span>
+                                    <span class="schedule-date"><span class="schedule-num">04</span> 2 lutego 2027</span>
                                     <span class="schedule-time">19:00 – 21:00</span>
                                 </div>
                                 <div class="schedule-item">
-                                    <span class="schedule-date"><span class="schedule-num">05</span> 29 grudnia 2026</span>
+                                    <span class="schedule-date"><span class="schedule-num">05</span> 9 lutego 2027</span>
                                     <span class="schedule-time">19:00 – 21:00</span>
                                 </div>
                                 <div class="schedule-item">
-                                    <span class="schedule-date"><span class="schedule-num">06</span> 5 stycznia 2027</span>
+                                    <span class="schedule-date"><span class="schedule-num">06</span> 16 lutego 2027</span>
                                     <span class="schedule-time">19:00 – 21:00 (Finał)</span>
                                 </div>
                             </div>
@@ -499,18 +729,16 @@
                                 <div class="form-group">
                                     <label class="form-label" for="ws-email">Twój adres e-mail</label>
                                     <input class="form-input" id="ws-email" type="email" placeholder="np. jan@firma.pl" required autocomplete="email" />
-                                    <span style="font-size: 10px; color: rgba(255, 255, 255, 0.4); margin-top: 2px;">
+                                    <span style="font-size: 11px; color: #64748b; margin-top: 2px;">
                                         Na ten adres prześlemy potwierdzenie rezerwacji i materiały.
                                     </span>
                                 </div>
 
-                                <div class="coupon-group">
-                                    <button type="button" class="coupon-toggle-btn" id="couponToggleBtn" onclick="toggleCouponBox()">
-                                        <span id="couponToggleText">+ Masz kod rabatowy?</span>
-                                    </button>
+                                <div class="coupon-group" id="couponGroup">
+                                    <label class="form-label" for="ws-coupon-input">Kod rabatowy</label>
                                     <div class="coupon-box is-open" id="couponBox">
                                         <div class="coupon-input-row">
-                                            <input type="text" class="coupon-input" id="ws-coupon-input" placeholder="WPISZ KOD" autocomplete="off" />
+                                            <input type="text" class="coupon-input" id="ws-coupon-input" placeholder="Wpisz kod promocyjny" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCoupon();}" />
                                             <button type="button" class="coupon-apply-btn" id="ws-coupon-btn" onclick="applyCoupon()">Zastosuj</button>
                                         </div>
                                         <div class="coupon-feedback" id="ws-coupon-feedback"></div>
@@ -536,6 +764,15 @@
                                     <span id="ws-submit-btn-text">Zarezerwuj i przejdź do płatności (1 200 PLN)</span>
                                     <span>→</span>
                                 </button>
+                                <div class="paynow-badge" id="ws-paynow-badge" style="color: #475569; margin-top: 8px;">
+                                    <span class="paynow-badge-dot"></span>
+                                    <span>Bezpieczna płatność online przez Paynow (BLIK, szybki przelew, karta)</span>
+                                </div>
+                                <div class="modal-payment-logos" aria-label="Akceptowane metody płatności">
+                                    <img src="/images/payments/paynow.svg" alt="Paynow" />
+                                    <img src="/images/payments/visa.svg" alt="Visa" />
+                                    <img src="/images/payments/mastercard.svg" alt="Mastercard" />
+                                </div>
                             </form>
                         </div>
                     </div>
@@ -563,7 +800,7 @@
                                     <div class="step2-detail-list">
                                         <div class="step2-detail-row">
                                             <span class="step2-detail-label">Termin:</span>
-                                            <span class="step2-detail-val" id="ws2-summary-group">Grupa grudniowa (start 1.12.2026, 19:00)</span>
+                                            <span class="step2-detail-val" id="ws2-summary-group">Grupa styczniowa I (start 12.01.2027, 19:00)</span>
                                         </div>
                                         <div class="step2-detail-row">
                                             <span class="step2-detail-label">Uczestnik:</span>
@@ -601,7 +838,7 @@
                                         </div>
                                         <div class="step2-guarantee-item">
                                             <span class="step2-check">✓</span>
-                                            <span>Gwarancja rezerwacji miejsca na 24h</span>
+                                            <span>Miejsce gwarantowane po zaksięgowaniu wpłaty (proforma ważna 24h)</span>
                                         </div>
                                         <div class="step2-guarantee-item">
                                             <span class="step2-check">✓</span>
@@ -663,7 +900,7 @@
                                             <div class="form-row-2col">
                                                 <div class="form-group" style="margin-bottom: 0;">
                                                     <label class="form-label" id="ws2-label-zip" for="ws2-zip">Kod pocztowy</label>
-                                                    <input class="form-input" id="ws2-zip" type="text" placeholder="00-000" maxlength="6" required />
+                                                    <input class="form-input" id="ws2-zip" type="text" placeholder="00-000" maxlength="6" pattern="\d{2}-\d{3}" title="Wpisz kod pocztowy w formacie 00-000" required />
                                                 </div>
                                                 <div class="form-group" style="margin-bottom: 0;">
                                                     <label class="form-label" id="ws2-label-city" for="ws2-city">Miejscowość</label>
@@ -680,7 +917,7 @@
                                             </label>
                                             <label class="legal-checkbox-label" id="ws2-consumer-waiver" style="display: flex;">
                                                 <input type="checkbox" id="ws2-consent-execution" />
-                                                <span>Wyrażam zgodę na rozpoczęcie świadczenia usługi przed upływem 14 dni na odstąpienie od umowy i przyjmuję do wiadomości utratę tego prawa z chwilą pełnego wykonania usługi.</span>
+                                                <span>Wyrażam zgodę na rozpoczęcie świadczenia usługi oraz dostarczenie treści cyfrowych (materiałów, repozytoriów, nagrań) przed upływem 14 dni na odstąpienie od umowy i przyjmuję do wiadomości utratę prawa odstąpienia z chwilą pełnego wykonania usługi lub udostępnienia treści cyfrowych.</span>
                                             </label>
                                         </div>
 
@@ -688,6 +925,11 @@
                                             <span id="ws2-submit-btn-text">Zatwierdź dane i przejdź do płatności (1 200 PLN)</span>
                                             <span>→</span>
                                         </button>
+                                        <div class="modal-payment-logos" aria-label="Płatności online Paynow i karty">
+                                            <img src="/images/payments/paynow.svg" alt="Paynow" />
+                                            <img src="/images/payments/visa.svg" alt="Visa" />
+                                            <img src="/images/payments/mastercard.svg" alt="Mastercard" />
+                                        </div>
                                     </form>
                                 </div>
 
@@ -701,6 +943,35 @@
             </div>
         </div>
 
+        <!-- DYSKRETNY STAŁY HUD PRAWNO-PŁATNICZY NA WIDOKU 3D (W PĘTLI) -->
+        <aside id="legal-payment-hud" class="legal-payment-hud" aria-label="Informacje prawne i metody płatności">
+            <div class="legal-payment-hud__left">
+                <a href="/regulamin" class="legal-payment-hud__link">Regulamin</a>
+                <span class="legal-payment-hud__sep">·</span>
+                <a href="/polityka-prywatnosci" class="legal-payment-hud__link">Polityka Prywatności</a>
+                <span class="legal-payment-hud__sep">·</span>
+                <button type="button" class="legal-payment-hud__link" onclick="openCookieSettings()">Ustawienia cookies</button>
+            </div>
+            <div class="legal-payment-hud__right">
+                <img src="/images/payments/paynow.svg" alt="Paynow" class="legal-payment-hud__logo-paynow" />
+                <img src="/images/payments/visa.svg" alt="Visa" class="legal-payment-hud__logo-card" />
+                <img src="/images/payments/mastercard.svg" alt="Mastercard" class="legal-payment-hud__logo-card" />
+            </div>
+        </aside>
+
+        <!-- BANER ZGODY NA COOKIES (GOOGLE CONSENT MODE V2) -->
+        <div id="lp-cookie-banner" class="lp-cookie-banner" role="dialog" aria-live="polite" aria-label="Zgoda na pliki cookies">
+            <div class="lp-cookie-banner__title">Pliki cookies i analityka</div>
+            <p class="lp-cookie-banner__text">
+                Używamy niezbędnych mechanizmów technicznych do działania strony oraz – za Twoją zgodą – narzędzi analitycznych i reklamowych Google (GA4, Google Ads) do badania skuteczności kampanii. Szczegóły w <a href="/polityka-prywatnosci">Polityce Prywatności</a>.
+            </p>
+            <div class="lp-cookie-banner__actions">
+                <button type="button" class="lp-cookie-btn lp-cookie-btn--reject" onclick="rejectOptionalCookies()">Tylko niezbędne</button>
+                <button type="button" class="lp-cookie-btn lp-cookie-btn--accept" onclick="acceptAllCookies()">Akceptuj wszystkie</button>
+            </div>
+        </div>
+
+        <script src="/analytics-consent.js?v=1.0"></script>
         <script src="/qrcode.min.js"></script>
         <script src="/booking-widget.js?v=2.9"></script>
         <script>

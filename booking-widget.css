@@ -257,6 +257,7 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
             flex-direction: column;
             gap: 16px;
             background: transparent;
+            overflow-y: auto;
         }
 
         .host-profile {
@@ -440,6 +441,7 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
             flex-direction: column;
             gap: 16px;
             background: transparent;
+            overflow-y: auto;
         }
 
         .calendar-header {
@@ -520,13 +522,18 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
             position: relative;
         }
 
-        .cal-day-cell.weekend {
+        .cal-day-cell.weekend,
+        .cal-day-cell.past-day {
             color: #cbd5e1;
             cursor: not-allowed;
             background: transparent;
         }
 
-        .cal-day-cell:not(.weekend):hover {
+        .cal-day-cell.past-day {
+            opacity: 0.55;
+        }
+
+        .cal-day-cell:not(.weekend):not(.past-day):hover {
             background: rgba(15, 23, 42, 0.06);
             color: #0f172a;
         }
@@ -560,6 +567,7 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
             flex-direction: column;
             gap: 14px;
             background: transparent;
+            overflow-y: auto;
         }
 
         .slots-col-header {
@@ -747,18 +755,25 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
 
         .workshop-group-header {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 16px;
-            padding-bottom: 12px;
+            flex-direction: column;
+            gap: 10px;
+            padding-bottom: 14px;
             border-bottom: 1px solid rgba(15, 23, 42, 0.08);
         }
 
-        .workshop-group-pills {
+        .workshop-group-topbar {
             display: flex;
             align-items: center;
-            gap: 20px;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+        }
+
+        .workshop-group-pills {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            width: 100%;
         }
 
         .workshop-section-title {
@@ -770,53 +785,202 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
         }
 
         .workshop-group-pill {
-            display: inline-flex;
-            align-items: center;
+            appearance: none;
+            -webkit-appearance: none;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: space-between;
             gap: 6px;
-            background: transparent;
-            border: none;
-            border-bottom: 2px solid transparent;
-            border-radius: 0;
-            padding: 4px 0;
-            color: #64748b;
-            font-size: 12px;
-            font-weight: 600;
+            width: 100%;
+            min-height: 58px;
+            background: rgba(255, 255, 255, 0.65);
+            border: 1.5px solid rgba(15, 23, 42, 0.1);
+            border-radius: 10px;
+            padding: 9px 10px;
+            color: #334155;
+            font-family: inherit;
+            text-align: left;
             cursor: pointer;
             user-select: none;
-            transition: all 0.18s ease;
+            transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
         }
 
         .workshop-group-pill:hover {
+            background: rgba(255, 255, 255, 0.95);
+            border-color: rgba(15, 23, 42, 0.28);
             color: #0f172a;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+        }
+
+        .workshop-group-pill:focus-visible {
+            outline: none;
+            border-color: #0f172a;
+            box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.14);
         }
 
         .workshop-group-pill.active {
-            background: transparent;
-            border: none;
-            border-bottom: 2px solid #0f172a;
+            background: #ffffff;
+            border: 1.5px solid #0f172a;
             color: #0f172a;
-            font-weight: 700;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08), inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+        }
+
+        .workshop-group-pill.is-closed {
+            background: rgba(15, 23, 42, 0.03);
+            border-color: rgba(15, 23, 42, 0.08);
+            color: #64748b;
+            opacity: 0.78;
+        }
+
+        .workshop-group-pill.is-closed:hover {
+            opacity: 0.95;
+            transform: none;
             box-shadow: none;
         }
 
-        .workshop-dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #cbd5e1;
-            transition: background 0.2s ease;
+        .workshop-group-pill.is-closed.active {
+            opacity: 1;
+            background: rgba(255, 255, 255, 0.85);
+            border-color: #64748b;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
         }
 
-        .workshop-group-pill.active .workshop-dot {
+        .workshop-group-pill.is-last-seat {
+            border-color: rgba(217, 119, 6, 0.45);
+            background: rgba(255, 251, 235, 0.85);
+        }
+
+        .workshop-group-pill.is-last-seat.active {
+            border-color: #d97706;
+            background: #fffbeb;
+            box-shadow: 0 4px 14px rgba(217, 119, 6, 0.14);
+        }
+
+        .wg-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .wg-title-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+
+        .wg-name {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .workshop-group-pill.is-closed .wg-name {
+            color: #64748b;
+        }
+
+        .wg-meta {
+            font-size: 11px;
+            font-weight: 500;
+            color: #64748b;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }
+
+        .wg-badge {
+            font-size: 9.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 2px 6px;
+            border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .wg-badge-open {
+            background: rgba(5, 150, 105, 0.1);
+            color: #047857;
+        }
+
+        .wg-badge-urgent {
+            background: rgba(217, 119, 6, 0.15);
+            color: #b45309;
+        }
+
+        .wg-badge-closed {
+            background: rgba(100, 116, 139, 0.12);
+            color: #64748b;
+        }
+
+        .workshop-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            flex-shrink: 0;
+            transition: background 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .workshop-group-pill:not(.is-closed) .workshop-dot {
+            background: #10b981;
+        }
+
+        .workshop-group-pill.active:not(.is-closed) .workshop-dot {
             background: #059669;
+            box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.18);
+        }
+
+        .workshop-group-pill.is-last-seat .workshop-dot,
+        .workshop-group-pill.is-last-seat.active .workshop-dot {
+            background: #d97706;
+            box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+        }
+
+        .workshop-group-pill.is-closed .workshop-dot,
+        .workshop-group-pill.is-closed.active .workshop-dot {
+            background: #94a3b8;
+            box-shadow: none;
         }
 
         .workshop-status-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             font-size: 11px;
-            color: #059669;
+            color: #047857;
+            background: rgba(5, 150, 105, 0.09);
+            border: 1px solid rgba(5, 150, 105, 0.2);
+            padding: 4px 10px;
+            border-radius: 999px;
             text-transform: uppercase;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.05em;
             font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .workshop-status-tag.is-last-seat {
+            color: #b45309;
+            background: rgba(217, 119, 6, 0.12);
+            border-color: rgba(217, 119, 6, 0.35);
+        }
+
+        .workshop-status-tag.is-closed {
+            color: #dc2626;
+            background: rgba(220, 38, 38, 0.08);
+            border-color: rgba(220, 38, 38, 0.22);
         }
 
         .workshop-grid {
@@ -945,96 +1109,92 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
             opacity: 1;
         }
 
-        /* Sekcja Kodu Rabatowego */
+        /* Sekcja Kodu Rabatowego (Stripe-style unified input + inline CTA) */
         .coupon-group {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 5px;
             margin-top: 4px;
         }
 
-        .coupon-toggle-btn {
-            background: none;
-            border: none;
-            color: #059669;
-            font-size: 11.5px;
-            font-weight: 600;
-            text-align: left;
-            cursor: pointer;
-            padding: 0;
-            font-family: inherit;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            transition: color 0.18s ease;
-        }
-
-        .coupon-toggle-btn:hover {
-            color: #047857;
-            text-decoration: underline;
-        }
-
         .coupon-box {
-            display: none;
-            flex-direction: column;
-            gap: 6px;
-            animation: fadeIn 0.2s ease;
-        }
-
-        .coupon-box.is-open {
             display: flex;
+            flex-direction: column;
+            gap: 5px;
         }
 
         .coupon-input-row {
             display: flex;
-            align-items: baseline;
-            gap: 12px;
+            align-items: center;
+            gap: 6px;
+            background: #ffffff;
+            border: 1px solid rgba(15, 23, 42, 0.16);
+            border-radius: 8px;
+            padding: 4px 4px 4px 12px;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .coupon-input-row:focus-within {
+            border-color: #0f172a;
+            box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+        }
+
+        .coupon-group.has-coupon .coupon-input-row {
+            border-color: #10b981;
+            background: #f0fdf4;
         }
 
         .coupon-input {
             flex: 1;
+            min-width: 0;
             background: transparent;
             border: none;
-            border-bottom: 1.5px solid rgba(15, 23, 42, 0.2);
-            border-radius: 0;
-            padding: 6px 0;
-            font-size: 12px;
+            padding: 5px 0;
+            font-size: 13px;
+            font-weight: 500;
             color: #0f172a;
             font-family: inherit;
             text-transform: uppercase;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.04em;
             outline: none;
         }
 
-        .coupon-input:focus {
-            border-bottom-color: #0f172a;
+        .coupon-input::placeholder {
+            text-transform: none;
+            font-weight: 400;
+            letter-spacing: normal;
+            color: #94a3b8;
         }
 
         .coupon-apply-btn {
-            padding: 4px 8px;
-            background: transparent;
+            padding: 6px 12px;
+            background: #f1f5f9;
             border: none;
-            border-bottom: 1.5px solid #0f172a;
-            border-radius: 0;
+            border-radius: 6px;
             color: #0f172a;
-            font-size: 11.5px;
-            font-weight: 700;
+            font-size: 12px;
+            font-weight: 600;
             font-family: inherit;
             cursor: pointer;
-            transition: all 0.18s ease;
+            transition: background-color 0.16s ease, color 0.16s ease;
             white-space: nowrap;
         }
 
-        .coupon-apply-btn:hover {
-            color: #059669;
-            border-bottom-color: #059669;
+        .coupon-apply-btn:hover:not(:disabled) {
+            background: #0f172a;
+            color: #ffffff;
+        }
+
+        .coupon-apply-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
         }
 
         .coupon-feedback {
-            font-size: 11px;
+            font-size: 11.5px;
             display: none;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
         }
 
         .coupon-feedback.success {
@@ -1159,37 +1319,40 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
             flex-direction: column;
             gap: 10px;
             text-align: center;
-            padding: 24px 16px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.20);
+            padding: 24px 20px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
             border-radius: 12px;
+            color: #0f172a;
             animation: fadeIn 0.3s ease;
         }
 
         .success-icon {
-            width: 36px;
-            height: 36px;
+            width: 40px;
+            height: 40px;
             border-radius: 50%;
-            background: #ffffff;
-            color: #080c10;
+            background: #059669;
+            color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 16px;
+            font-size: 18px;
             font-weight: 700;
             margin: 0 auto;
         }
 
         .success-title {
-            font-size: 14px;
+            font-size: 15px;
             font-weight: 700;
-            color: #ffffff;
+            color: #14532d;
+            margin: 0;
         }
 
         .success-desc {
-            font-size: 12px;
-            color: rgba(255, 255, 255, 0.70);
-            line-height: 1.5;
+            font-size: 12.5px;
+            color: #334155;
+            line-height: 1.55;
+            margin: 0;
         }
 
         /* SEKCJA DANYCH DO FAKTURY KSEF */
@@ -1988,6 +2151,10 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
             .mentoring-info-col {
                 order: 2;
                 border: none;
+            }
+            .workshop-group-pills {
+                grid-template-columns: 1fr;
+                gap: 8px;
             }
             .workshop-grid {
                 grid-template-columns: 1fr;

@@ -404,18 +404,20 @@ assert(fs.existsSync(path.join(__dirname, 'polityka-prywatnosci.html')), 'polity
 const regulaminMd = fs.readFileSync(path.join(__dirname, 'legal/regulamin.md'), 'utf-8');
 const regulaminHtml = fs.readFileSync(path.join(__dirname, 'regulamin.html'), 'utf-8');
 assert(regulaminMd.includes('POLSKA GRUPA PROPTECH') && regulaminMd.includes('7963033913'), 'legal/regulamin.md specifies seller details (PG Proptech, NIP 7963033913)');
-assert(regulaminMd.includes('KRS: 0000922442'), 'legal/regulamin.md contains KRS: 0000922442');
-assert(regulaminMd.includes('24 godziny przed planowanym rozpoczęciem sesji'), 'legal/regulamin.md specifies 24h free rescheduling for 1:1 mentoring');
-assert(regulaminMd.includes('art. 38 pkt 1 Ustawy o prawach konsumenta'), 'legal/regulamin.md cites consumer withdrawal exemption art. 38');
-assert(regulaminHtml.includes('Polska Grupa Proptech Sp. z o.o.') && regulaminHtml.includes('Regulamin'), 'regulamin.html renders company & title');
+assert(regulaminMd.includes('KRS: 0001147224'), 'legal/regulamin.md contains KRS: 0001147224');
+assert(regulaminMd.includes('509 509 666'), 'legal/regulamin.md contains contact phone 509 509 666');
+assert(regulaminMd.includes('Podmiotem świadczącym obsługę płatności online jest mElements S.A.'), 'legal/regulamin.md contains required mElements S.A. Paynow notice');
+assert(regulaminMd.includes('24 godziny przed planowaną sesją') || regulaminMd.includes('24 godziny przed planowanym rozpoczęciem sesji'), 'legal/regulamin.md specifies 24h free rescheduling for 1:1 mentoring');
+assert(regulaminMd.includes('art. 38 ust. 1 pkt 1') && regulaminMd.includes('art. 38 ust. 1 pkt 13'), 'legal/regulamin.md cites consumer withdrawal exemptions art. 38 pkt 1 & 13');
+assert(regulaminHtml.includes('Polska Grupa Proptech Sp. z o.o.') && regulaminHtml.includes('509 509 666'), 'regulamin.html renders company & contact phone');
 
 // 3. Privacy Policy content checks
 const privacyMd = fs.readFileSync(path.join(__dirname, 'legal/polityka-prywatnosci.md'), 'utf-8');
 const privacyHtml = fs.readFileSync(path.join(__dirname, 'polityka-prywatnosci.html'), 'utf-8');
 assert(privacyMd.includes('RODO') && privacyMd.includes('art. 6 ust. 1 lit. b'), 'legal/polityka-prywatnosci.md cites GDPR legal bases');
-assert(privacyMd.includes('Privacy-First') && privacyMd.includes('Brak inwazyjnych ciasteczek śledzących'), 'legal/polityka-prywatnosci.md explains Privacy-First & Zero Cookie Banner');
+assert(privacyMd.includes('Definicja plików cookies') && privacyMd.includes('włączenia/wyłączenia plików cookies'), 'legal/polityka-prywatnosci.md explains cookies and opt-out controls');
 assert(privacyMd.includes('Prezesa Urzędu Ochrony Danych Osobowych'), 'legal/polityka-prywatnosci.md informs about right to lodge complaint with PUODO');
-assert(privacyHtml.includes('Privacy-First') && privacyHtml.includes('Polityka Prywatności'), 'polityka-prywatnosci.html renders Privacy Policy');
+assert(privacyHtml.includes('Polityka Prywatności') && privacyHtml.includes('Google Analytics 4'), 'polityka-prywatnosci.html renders Privacy Policy with GA4/cookies');
 
 // 4. Booking Modal Step 2 Consents
 assert(indexHtmlSuite9.includes('ws2-consent-terms') && indexHtmlSuite9.includes('/regulamin'), 'index.html contains ws2-consent-terms with link to /regulamin');

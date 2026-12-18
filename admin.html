@@ -103,8 +103,14 @@
             display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
         }
         .badge-ok { background: rgba(0, 229, 153, 0.15); color: var(--accent); border: 1px solid rgba(0, 229, 153, 0.35); }
+        .badge-warn { background: rgba(251, 191, 36, 0.14); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.35); }
+        .badge-err { background: rgba(255, 92, 119, 0.14); color: var(--danger); border: 1px solid rgba(255, 92, 119, 0.35); }
         .badge-off { background: rgba(255, 255, 255, 0.08); color: var(--muted); border: 1px solid var(--border); }
         .badge-code { font-family: monospace; font-size: 13px; background: rgba(0, 229, 153, 0.12); color: var(--accent); padding: 3px 8px; border-radius: 6px; }
+        .groups-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+        .group-cap-card { background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+        .group-cap-title { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+        .group-cap-meta { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
 
         .filter-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
         .filter-bar > * { flex: 1; min-width: 190px; }
@@ -193,6 +199,14 @@
                                 <input id="cMaxUses" type="number" min="1" placeholder="Bez limitu" />
                             </div>
                             <div>
+                                <label for="cScope">Zakres usługi</label>
+                                <select id="cScope">
+                                    <option value="">Wszystkie usługi</option>
+                                    <option value="workshop">Tylko warsztaty</option>
+                                    <option value="mentoring">Tylko mentoring 1:1</option>
+                                </select>
+                            </div>
+                            <div>
                                 <button type="submit" class="btn" style="width:100%;">Zapisz kod</button>
                             </div>
                         </div>
@@ -208,6 +222,7 @@
                                 <tr>
                                     <th>Kod</th>
                                     <th>Rabat</th>
+                                    <th>Zakres</th>
                                     <th>Partner / Afiliant</th>
                                     <th>Etykieta</th>
                                     <th>Użycia / Limit</th>
@@ -224,6 +239,13 @@
 
             <!-- ZAKŁADKA 2: UCZESTNICY -->
             <div id="tabReservations" class="hidden">
+                <div class="panel-card">
+                    <h2>
+                        <span>Stan grup warsztatowych (limit: 5 opłaconych miejsc)</span>
+                    </h2>
+                    <div class="groups-grid" id="workshopGroupsGrid"></div>
+                </div>
+
                 <div class="panel-card">
                     <h2>
                         <span>Uczestnicy i wykorzystane kody</span>
@@ -246,7 +268,9 @@
                                     <th>Kod promo</th>
                                     <th>Partner / Afiliant</th>
                                     <th>Kwota końcowa</th>
+                                    <th>Status płatności</th>
                                     <th>Faktura</th>
+                                    <th>Akcje</th>
                                 </tr>
                             </thead>
                             <tbody id="reservationsTableBody"></tbody>
@@ -261,6 +285,7 @@
         let adminKey = sessionStorage.getItem('lp_admin_key') || '';
         let couponsData = [];
         let reservationsData = [];
+        let workshopGroupsData = {};
 
         function esc(str) {
             return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
@@ -305,12 +330,14 @@
         }
 
         async function loadData() {
-            const [cRes, rRes] = await Promise.all([
+            const [cRes, rRes, gRes] = await Promise.all([
                 apiFetch('/api/admin/coupons'),
-                apiFetch('/api/admin/reservations')
+                apiFetch('/api/admin/reservations'),
+                apiFetch('/api/admin/workshop-groups').catch(() => ({ groups: {} }))
             ]);
             couponsData = cRes.coupons || [];
             reservationsData = rRes.reservations || [];
+            workshopGroupsData = gRes.groups || {};
             renderAll();
         }
 
@@ -340,19 +367,67 @@
             if ([...filterSel.options].some(o => o.value === prevVal)) filterSel.value = prevVal;
 
             renderCoupons();
+            renderWorkshopGroups();
             renderReservations();
+        }
+
+        function renderWorkshopGroups() {
+            const grid = document.getElementById('workshopGroupsGrid');
+            if (!grid) return;
+            const groups = Object.values(workshopGroupsData || {});
+            if (!groups.length) {
+                grid.innerHTML = '<div style="color:var(--muted); font-size:13px;">Brak danych o grupach.</div>';
+                return;
+            }
+            grid.innerHTML = groups.map(g => {
+                let badge = `<span class="badge badge-ok">Otwarta (${g.remainingSeats} wolnych)</span>`;
+                if (g.manualClosed) {
+                    badge = '<span class="badge badge-err">Zamknięta ręcznie</span>';
+                } else if (g.isFull) {
+                    badge = '<span class="badge badge-err">Pełna (auto-zamknięta)</span>';
+                }
+                return `
+                    <div class="group-cap-card">
+                        <div class="group-cap-title">${esc(g.name)}</div>
+                        <div style="font-size:12px; color:var(--muted);">${esc(g.label)}</div>
+                        <div class="group-cap-meta">
+                            <span>Opłacone: <strong>${g.paidSeats} / ${g.maxSeats}</strong> · Oczekujące: ${g.pendingSeats}</span>
+                            ${badge}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function formatPaymentStatusBadge(status) {
+            if (status === 'confirmed' || status === 'paid') return '<span class="badge badge-ok">Opłacone</span>';
+            if (status === 'free_100_percent_discount') return '<span class="badge badge-off">Rabat 100%</span>';
+            if (status === 'pending_bank_transfer') return '<span class="badge badge-warn">Oczekuje (przelew)</span>';
+            if (status === 'pending_paynow' || status === 'pending_paynow_config') return '<span class="badge badge-warn">Oczekuje (Paynow)</span>';
+            if (status === 'cancelled' || status === 'rejected' || status === 'expired' || status === 'abandoned') {
+                return `<span class="badge badge-err">${esc(status)}</span>`;
+            }
+            return '<span class="badge badge-off">Nieopłacone</span>';
+        }
+
+        function formatScope(applicableTo) {
+            if (!Array.isArray(applicableTo) || !applicableTo.length) return 'Wszystkie';
+            if (applicableTo.length === 1 && applicableTo[0] === 'workshop') return 'Tylko warsztaty';
+            if (applicableTo.length === 1 && applicableTo[0] === 'mentoring') return 'Tylko mentoring';
+            return applicableTo.join(', ');
         }
 
         function renderCoupons() {
             const tbody = document.getElementById('couponsTableBody');
             if (!couponsData.length) {
-                tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);">Brak kodów rabatowych.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);">Brak kodów rabatowych.</td></tr>';
                 return;
             }
             tbody.innerHTML = couponsData.map(c => `
                 <tr>
                     <td><span class="badge-code">${esc(c.code)}</span></td>
                     <td><strong>-${Number(c.discountPercent)}%</strong></td>
+                    <td style="color:var(--muted);">${esc(formatScope(c.applicableTo))}</td>
                     <td>${esc(c.affiliateName || '—')}</td>
                     <td style="color:var(--muted);">${esc(c.label || '')}</td>
                     <td><strong>${c.uses || 0}</strong>${c.maxUses ? ` / ${c.maxUses}` : ' / ∞'}</td>
@@ -374,7 +449,7 @@
                 if (codeFilter === '__ONLY_COUPONS__' && !r.coupon) return false;
                 if (codeFilter && codeFilter !== '__ONLY_COUPONS__' && r.coupon !== codeFilter) return false;
                 if (q) {
-                    const hay = `${r.name || ''} ${r.email || ''} ${r.coupon || ''} ${r.affiliateName || ''} ${r.invoiceNumber || ''} ${r.group || r.event || ''}`.toLowerCase();
+                    const hay = `${r.name || ''} ${r.email || ''} ${r.coupon || ''} ${r.affiliateName || ''} ${r.invoiceNumber || ''} ${r.group || r.event || ''} ${r.paymentStatus || ''}`.toLowerCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -382,13 +457,20 @@
 
             const tbody = document.getElementById('reservationsTableBody');
             if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">Brak pasujących rezerwacji.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);">Brak pasujących rezerwacji.</td></tr>';
                 return;
             }
-            tbody.innerHTML = filtered.map(r => {
+            tbody.innerHTML = filtered.map((r, idx) => {
                 const dateStr = r.createdAt ? new Date(r.createdAt).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }) : '—';
                 const product = r.group || r.event || r.type || '—';
                 const amount = r.finalPricePln ?? r.amountPln;
+                const isConfirmed = r.paymentStatus === 'confirmed' || r.paymentStatus === 'paid';
+                const canMutate = Boolean(r.id || r.externalId || r.invoiceId || r.createdAt);
+                const actionBtn = canMutate
+                    ? (isConfirmed
+                        ? `<button class="btn btn-ghost btn-sm" onclick="setReservationPaymentStatus(${idx}, 'pending_bank_transfer')">Cofnij</button>`
+                        : `<button class="btn btn-sm" onclick="setReservationPaymentStatus(${idx}, 'confirmed')">Potwierdź wpłatę</button>`)
+                    : '<span style="color:var(--muted);">—</span>';
                 return `
                     <tr>
                         <td style="white-space:nowrap; color:var(--muted);">${esc(dateStr)}</td>
@@ -397,10 +479,37 @@
                         <td>${r.coupon ? `<span class="badge-code">${esc(r.coupon)}</span>` : '<span style="color:var(--muted);">—</span>'}</td>
                         <td>${esc(r.affiliateName || '—')}</td>
                         <td><strong>${amount !== undefined ? Number(amount).toLocaleString('pl-PL') + ' PLN' : '—'}</strong></td>
+                        <td>${formatPaymentStatusBadge(r.paymentStatus)}</td>
                         <td style="font-size:12px; color:var(--muted);">${esc(r.invoiceNumber || '—')}</td>
+                        <td style="white-space:nowrap;">${actionBtn}</td>
                     </tr>
                 `;
             }).join('');
+            window.__filteredReservations = filtered;
+        }
+
+        async function setReservationPaymentStatus(filteredIdx, paymentStatus) {
+            const r = (window.__filteredReservations || [])[filteredIdx];
+            if (!r) return;
+            const confirmMsg = paymentStatus === 'confirmed'
+                ? `Oznaczyć rezerwację ${r.name} (${r.email}) jako OPŁACONĄ? Zajmie to 1 z 5 miejsc w grupie.`
+                : `Cofnąć status opłacenia dla ${r.name} (${r.email})?`;
+            if (!confirm(confirmMsg)) return;
+            try {
+                await apiFetch('/api/admin/reservations/status', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        id: r.id || null,
+                        externalId: r.externalId || null,
+                        invoiceId: r.invoiceId || null,
+                        createdAt: r.createdAt || null,
+                        paymentStatus
+                    })
+                });
+                await loadData();
+            } catch (err) {
+                alert(err.message);
+            }
         }
 
         async function saveCoupon(e) {
@@ -409,12 +518,14 @@
             msg.className = 'msg';
             msg.textContent = 'Zapisywanie...';
             try {
+                const scopeVal = document.getElementById('cScope').value;
                 const payload = {
                     code: document.getElementById('cCode').value.trim().toUpperCase(),
                     discountPercent: Number(document.getElementById('cDiscount').value),
                     affiliateName: document.getElementById('cAffiliate').value.trim(),
                     label: document.getElementById('cLabel').value.trim(),
                     maxUses: document.getElementById('cMaxUses').value ? Number(document.getElementById('cMaxUses').value) : null,
+                    applicableTo: scopeVal ? [scopeVal] : null,
                     active: true
                 };
                 await apiFetch('/api/admin/coupons', { method: 'POST', body: JSON.stringify(payload) });
@@ -435,6 +546,7 @@
             document.getElementById('cAffiliate').value = c.affiliateName || '';
             document.getElementById('cLabel').value = c.label || '';
             document.getElementById('cMaxUses').value = c.maxUses || '';
+            document.getElementById('cScope').value = (Array.isArray(c.applicableTo) && c.applicableTo.length === 1) ? c.applicableTo[0] : '';
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 

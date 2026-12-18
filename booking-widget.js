@@ -7,17 +7,57 @@
 (function () {
   'use strict';
 
-  // Bieżący miesiąc bazowy: Listopad 2026 (index 10)
-  const BASE_YEAR = 2026;
-  const BASE_MONTH = 10;
-  const DECEMBER_HOLIDAYS = [24, 25, 26, 31];
+  // Bieżąca data w strefie Europe/Warsaw
+  function getWarsawToday() {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Warsaw',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    });
+    const parts = fmt.formatToParts(new Date());
+    const map = {};
+    for (const p of parts) map[p.type] = p.value;
+    const year = Number(map.year);
+    const month1 = Number(map.month); // 1..12
+    const day = Number(map.day);
+    return {
+      year,
+      month: month1 - 1, // 0..11
+      day,
+      dateStr: `${map.year}-${map.month}-${map.day}`,
+      monthKey: `${map.year}-${map.month}`
+    };
+  }
 
-  let currentYear = BASE_YEAR;
-  let currentMonth = BASE_MONTH;
-  let selectedDay = 5;
+  function formatMonthKey(year, month0) {
+    return `${year}-${String(month0 + 1).padStart(2, '0')}`;
+  }
+
+  function formatDateKey(year, month0, day) {
+    return `${year}-${String(month0 + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  const DAILY_HOURS = ['14:00', '15:30', '17:00'];
+  const initToday = getWarsawToday();
+
+  let currentYear = initToday.year;
+  let currentMonth = initToday.month;
+  let selectedDay = initToday.day + 1;
   let isModalOpen = false;
 
-  let mentoringSlotsCache = null;
+  // Jeśli dziś jest ostatni dzień miesiąca, domyślnie otwórz kolejny miesiąc
+  const daysInInitMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+  if (selectedDay > daysInInitMonth) {
+    currentMonth += 1;
+    if (currentMonth > 11) {
+      currentMonth = 0;
+      currentYear += 1;
+    }
+    selectedDay = 1;
+  }
+
+  const mentoringSlotsByMonth = {};
   let bookingContext = 'workshop'; // 'workshop' | 'mentoring'
   let selectedMentoringSlot = null; // { slotId, dateStr, time, title, basePrice }
 
@@ -29,12 +69,16 @@
   const daysNamesShort = ["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."];
   const monthsShort = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
-  function isNovember2026() {
-    return currentYear === BASE_YEAR && currentMonth === 10;
+  function isCurrentOrPastMonth(year, month0) {
+    const today = getWarsawToday();
+    return (year * 12 + month0) <= (today.year * 12 + today.month);
   }
 
-  function isDecember2026() {
-    return currentYear === BASE_YEAR && currentMonth === 11;
+  function isMonthOpen(year, month0) {
+    const today = getWarsawToday();
+    const curTotal = today.year * 12 + today.month;
+    const targetTotal = year * 12 + month0;
+    return targetTotal === curTotal || targetTotal === curTotal + 1;
   }
 
   const monthsNamesGenitive = [
@@ -53,14 +97,14 @@
     return `${dayName}, ${day} ${monthsNamesGenitive[month]} ${year}`;
   }
 
-  async function loadMentoringSlots(force = false) {
-    if (mentoringSlotsCache && !force) return mentoringSlotsCache;
+  async function loadMentoringSlots(monthKey = formatMonthKey(currentYear, currentMonth), force = false) {
+    if (mentoringSlotsByMonth[monthKey] && !force) return mentoringSlotsByMonth[monthKey];
     try {
-      const res = await fetch('/api/mentoring-slots');
+      const res = await fetch(`/api/mentoring-slots?month=${encodeURIComponent(monthKey)}`, { cache: 'no-store' });
       const data = await res.json();
       if (data && data.success) {
-        mentoringSlotsCache = data;
-        if (isDecember2026() && !selectedMentoringSlot) {
+        mentoringSlotsByMonth[monthKey] = data;
+        if (formatMonthKey(currentYear, currentMonth) === monthKey && !selectedMentoringSlot) {
           renderCalendar();
         }
         return data;
@@ -69,6 +113,15 @@
       console.warn('Błąd ładowania slotów mentoringu:', err);
     }
     return null;
+  }
+
+  function resetWaitlistForm() {
+    const formEl = document.getElementById('waitlist-form');
+    const successEl = document.getElementById('waitlist-success');
+    const btn = document.getElementById('waitlist-btn');
+    if (formEl) formEl.style.display = '';
+    if (successEl) successEl.style.display = 'none';
+    if (btn) btn.disabled = false;
   }
 
   function updateWaitlistSidebar(isProposal) {
@@ -85,7 +138,7 @@
         ? 'Napisz, jaki dzień i godzina najbardziej Ci odpowiada...'
         : 'Notatka (opcjonalnie: preferowany dzień, godziny lub temat)...';
     }
-    if (btn) {
+    if (btn && !btn.disabled) {
       btn.textContent = isProposal ? 'Wyślij propozycję terminu' : 'Zapisz na listę rezerwową';
     }
     if (successMsg) {
@@ -100,23 +153,29 @@
     if (!monthDisplay) return;
     monthDisplay.textContent = `${monthsNames[currentMonth]} ${currentYear}`;
 
-    // Blokada powrotu przed listopad 2026
-    const prevBtn = document.getElementById('cal-prev-btn');
-    if (prevBtn) {
-      prevBtn.disabled = isNovember2026();
+    const today = getWarsawToday();
+    const monthKey = formatMonthKey(currentYear, currentMonth);
+    const monthOpen = isMonthOpen(currentYear, currentMonth);
+    const monthData = mentoringSlotsByMonth[monthKey] || null;
+    const holidays = Array.isArray(monthData?.holidays) ? monthData.holidays : [];
+
+    if (monthOpen && !monthData) {
+      loadMentoringSlots(monthKey);
     }
 
-    // Aktualizacja lewego banera oraz bocznego formularza (Lista rezerwowa vs Propozycja terminu)
+    // Blokada powrotu przed bieżący miesiąc
+    const prevBtn = document.getElementById('cal-prev-btn');
+    if (prevBtn) {
+      prevBtn.disabled = isCurrentOrPastMonth(currentYear, currentMonth);
+    }
+
+    // Aktualizacja lewego banera oraz bocznego formularza (Propozycja terminu vs Lista rezerwowa)
     const bannerTitle = document.getElementById('mentoring-status-title');
     const bannerDesc = document.getElementById('mentoring-status-desc');
     if (bannerTitle && bannerDesc) {
-      if (isNovember2026()) {
-        bannerTitle.innerHTML = '<span class="status-sold-dot"></span> Terminy wyprzedane';
-        bannerDesc.textContent = 'Wszystkie regularne sloty w listopadzie zostały zarezerwowane.';
-        updateWaitlistSidebar(false);
-      } else if (isDecember2026()) {
-        bannerTitle.innerHTML = '<span class="status-sold-dot" style="background:#059669;box-shadow:0 0 8px rgba(5,150,105,0.5);"></span> Zapisy otwarte (Grudzień)';
-        bannerDesc.textContent = 'Dostępne wolne sloty na grudzień 2026. Wybierz dogodny termin w kalendarzu lub złóż propozycję.';
+      if (monthOpen) {
+        bannerTitle.innerHTML = `<span class="status-sold-dot" style="background:#059669;box-shadow:0 0 8px rgba(5,150,105,0.5);"></span> Zapisy otwarte (${monthsNames[currentMonth]})`;
+        bannerDesc.textContent = `Dostępne wolne sloty na ${monthsNames[currentMonth].toLowerCase()} ${currentYear}. Wybierz dzień od jutra wzwyż lub złóż propozycję.`;
         updateWaitlistSidebar(true);
       } else {
         bannerTitle.innerHTML = '<span class="status-sold-dot" style="opacity:0.4;"></span> Grafik nieotwarty';
@@ -129,57 +188,77 @@
     if (!grid) return;
     grid.innerHTML = '';
 
-    // Pierwszy dzień miesiąca
     const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
     const startingCol = (firstDayIndex === 0) ? 6 : firstDayIndex - 1;
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
 
-    // Puste komórki
+    // Upewnij się, że selectedDay wskazuje dzień możliwy do wyboru (nie weekend i nie <= dziś)
+    const isDaySelectable = (d) => {
+      if (d < 1 || d > daysInMonth) return false;
+      const dow = new Date(currentYear, currentMonth, d).getDay();
+      if (dow === 0 || dow === 6) return false;
+      const dStr = formatDateKey(currentYear, currentMonth, d);
+      return dStr > today.dateStr;
+    };
+
+    if (!isDaySelectable(selectedDay)) {
+      let found = null;
+      for (let d = 1; d <= daysInMonth; d++) {
+        if (isDaySelectable(d)) {
+          const dStr = formatDateKey(currentYear, currentMonth, d);
+          const hasAvail = monthData?.slots && DAILY_HOURS.some(t => monthData.slots[`${dStr}_${t}`]?.status === 'available');
+          if (hasAvail || !found) {
+            found = d;
+            if (hasAvail) break;
+          }
+        }
+      }
+      if (found !== null) selectedDay = found;
+    }
+
     for (let i = 0; i < startingCol; i++) {
       const emptyCell = document.createElement('div');
       emptyCell.className = 'cal-day-cell weekend';
       grid.appendChild(emptyCell);
     }
 
-    // Dni miesiąca
     for (let day = 1; day <= daysInMonth; day++) {
       const dayDate = new Date(currentYear, currentMonth, day);
       const dayOfWeek = dayDate.getDay();
       const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
-      const isHoliday = (isDecember2026() && DECEMBER_HOLIDAYS.includes(day));
+      const dateStr = formatDateKey(currentYear, currentMonth, day);
+      const isPastOrToday = dateStr <= today.dateStr;
+      const isHoliday = holidays.includes(day);
 
       const cell = document.createElement('div');
-      let cellClasses = ['cal-day-cell'];
+      const cellClasses = ['cal-day-cell'];
 
-      if (isHoliday) {
-        cellClasses.push('holiday');
-        cell.title = 'Przerwa świąteczna';
-      } else if (isWeekend) {
+      if (isWeekend) {
         cellClasses.push('weekend');
-      } else if (isNovember2026()) {
-        cellClasses.push('has-sold-dot');
-      } else if (isDecember2026()) {
-        // Sprawdzamy czy w tym dniu są wolne sloty
-        const dayStr = String(day).padStart(2, '0');
-        const hasAvailable = mentoringSlotsCache && mentoringSlotsCache.slots && ['15:00', '16:30', '18:00'].some(time => {
-          const id = `2026-12-${dayStr}_${time}`;
-          return mentoringSlotsCache.slots[id] && mentoringSlotsCache.slots[id].status === 'available';
+      } else if (isPastOrToday) {
+        cellClasses.push('past-day');
+        cell.title = dateStr === today.dateStr
+          ? 'Rezerwacja wymaga minimum 1 dnia wyprzedzenia'
+          : 'Termin miniony';
+      } else if (isHoliday) {
+        cellClasses.push('holiday');
+        cell.title = 'Dzień świąteczny — brak konsultacji';
+      } else if (monthOpen && monthData?.slots) {
+        const hasAvailable = DAILY_HOURS.some(time => {
+          const id = `${dateStr}_${time}`;
+          return monthData.slots[id] && monthData.slots[id].status === 'available';
         });
-        if (hasAvailable) {
-          cellClasses.push('has-available-dot');
-        } else {
-          cellClasses.push('has-sold-dot');
-        }
+        cellClasses.push(hasAvailable ? 'has-available-dot' : 'has-sold-dot');
       }
 
-      if (day === selectedDay && !isWeekend) {
+      if (day === selectedDay && !isWeekend && !isPastOrToday) {
         cellClasses.push('active');
       }
 
       cell.className = cellClasses.join(' ');
       cell.textContent = day;
 
-      if (!isWeekend) {
+      if (!isWeekend && !isPastOrToday) {
         cell.onclick = () => {
           selectedDay = day;
           renderCalendar();
@@ -209,84 +288,14 @@
     if (!container) return;
     container.innerHTML = '';
 
-    // TYLKO LISTOPAD 2026 MA ROZPISANE ZAJĘTE SLOTY
-    if (isNovember2026()) {
-      const slots = ["15:00", "16:30", "18:00"];
-      slots.forEach(time => {
-        const item = document.createElement('div');
-        item.className = 'slot-item-booked';
-        item.innerHTML = `
-          <span class="slot-time-text">${time}</span>
-          <span class="slot-badge-sold">WYKUPIONE</span>
-        `;
-        container.appendChild(item);
-      });
-      if (noteText) {
-        noteText.style.display = 'block';
-        noteText.textContent = 'Terminy oznaczone jako wykupione nie są obecnie dostępne do bezpośredniej rezerwacji.';
-      }
-    } else if (isDecember2026()) {
-      const isHoliday = DECEMBER_HOLIDAYS.includes(dayNum);
+    const today = getWarsawToday();
+    const monthKey = formatMonthKey(currentYear, currentMonth);
+    const dateStr = formatDateKey(currentYear, currentMonth, dayNum);
+    const monthOpen = isMonthOpen(currentYear, currentMonth);
+    const monthData = mentoringSlotsByMonth[monthKey] || null;
+    const holidays = Array.isArray(monthData?.holidays) ? monthData.holidays : [];
 
-      if (isHoliday) {
-        container.innerHTML = `
-          <div class="slots-unopened-view">
-            <span class="slots-unopened-badge" style="background: rgba(234, 88, 12, 0.1); color: #ea580c; border: 1px solid rgba(234, 88, 12, 0.25);">Przerwa świąteczna</span>
-            <p class="slots-unopened-text">
-              W dniach <strong>24–26 oraz 31 grudnia</strong> nie prowadzimy sesji konsultacyjnych.
-            </p>
-            <p class="slots-unopened-text" style="font-size:11px; opacity:0.8;">
-              Zapraszamy do wyboru innego dostępnego terminu w grudniu lub złożenia własnej propozycji.
-            </p>
-          </div>
-        `;
-        if (noteText) noteText.style.display = 'none';
-        return;
-      }
-
-      const dayStr = String(dayNum).padStart(2, '0');
-      const hours = ['15:00', '16:30', '18:00'];
-      let availableCount = 0;
-
-      hours.forEach(time => {
-        const slotId = `2026-12-${dayStr}_${time}`;
-        const slotData = (mentoringSlotsCache && mentoringSlotsCache.slots) ? mentoringSlotsCache.slots[slotId] : null;
-        const isAvailable = Boolean(slotData && slotData.status === 'available');
-
-        if (isAvailable) {
-          availableCount++;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'slot-item-available';
-          btn.innerHTML = `
-            <span class="slot-time-text">${time}</span>
-            <span class="slot-badge-available">Zarezerwuj →</span>
-          `;
-          btn.onclick = () => {
-            window.startMentoringReservation(slotId, `2026-12-${dayStr}`, time);
-          };
-          container.appendChild(btn);
-        } else {
-          const item = document.createElement('div');
-          item.className = 'slot-item-booked';
-          item.innerHTML = `
-            <span class="slot-time-text">${time}</span>
-            <span class="slot-badge-sold">WYKUPIONE</span>
-          `;
-          container.appendChild(item);
-        }
-      });
-
-      if (noteText) {
-        noteText.style.display = 'block';
-        if (availableCount > 0) {
-          noteText.textContent = `Dostępne terminy w tym dniu: ${availableCount}. Kliknij „Zarezerwuj →”, aby przejść do płatności.`;
-        } else {
-          noteText.textContent = 'Wszystkie godziny w tym dniu są wykupione. Możesz wybrać inny dzień lub złożyć własną propozycję.';
-        }
-      }
-    } else {
-      // POZOSTAŁE MIESIĄCE: GRAFIK JESZCZE NIEOTWARTY
+    if (!monthOpen) {
       container.innerHTML = `
         <div class="slots-unopened-view">
           <span class="slots-unopened-badge">Grafik nieotwarty</span>
@@ -294,19 +303,89 @@
             Terminy na <strong>${monthsNames[currentMonth]} ${currentYear}</strong> nie zostały jeszcze udostępnione do rezerwacji.
           </p>
           <p class="slots-unopened-text" style="font-size:11px; opacity:0.8;">
-            Zapisy na kolejne miesiące otwieramy pod koniec każdego miesiąca.
+            Kalendarz obejmuje zawsze bieżący oraz kolejny miesiąc. Możesz zapisać się na listę rezerwową po lewej.
           </p>
         </div>
       `;
-      if (noteText) {
-        noteText.style.display = 'none';
+      if (noteText) noteText.style.display = 'none';
+      return;
+    }
+
+    if (dateStr <= today.dateStr) {
+      container.innerHTML = `
+        <div class="slots-unopened-view">
+          <span class="slots-unopened-badge">Termin niedostępny</span>
+          <p class="slots-unopened-text">
+            Konsultacje można rezerwować najwcześniej od kolejnego dnia roboczego (wymagane minimum 1 dzień wyprzedzenia).
+          </p>
+        </div>
+      `;
+      if (noteText) noteText.style.display = 'none';
+      return;
+    }
+
+    if (holidays.includes(dayNum)) {
+      container.innerHTML = `
+        <div class="slots-unopened-view">
+          <span class="slots-unopened-badge" style="background: rgba(234, 88, 12, 0.1); color: #ea580c; border: 1px solid rgba(234, 88, 12, 0.25);">Dzień świąteczny</span>
+          <p class="slots-unopened-text">
+            W dniach świątecznych nie prowadzimy sesji konsultacyjnych.
+          </p>
+          <p class="slots-unopened-text" style="font-size:11px; opacity:0.8;">
+            Wybierz inny dostępny dzień w kalendarzu lub złóż własną propozycję terminu.
+          </p>
+        </div>
+      `;
+      if (noteText) noteText.style.display = 'none';
+      return;
+    }
+
+    const hours = Array.isArray(monthData?.dailyHours) ? monthData.dailyHours : DAILY_HOURS;
+    let availableCount = 0;
+
+    hours.forEach(time => {
+      const slotId = `${dateStr}_${time}`;
+      const slotData = monthData?.slots ? monthData.slots[slotId] : null;
+      const isAvailable = Boolean(slotData && slotData.status === 'available');
+
+      if (isAvailable) {
+        availableCount++;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'slot-item-available';
+        btn.innerHTML = `
+          <span class="slot-time-text">${time}</span>
+          <span class="slot-badge-available">Zarezerwuj →</span>
+        `;
+        btn.onclick = () => {
+          window.startMentoringReservation(slotId, dateStr, time);
+        };
+        container.appendChild(btn);
+      } else {
+        const item = document.createElement('div');
+        item.className = 'slot-item-booked';
+        item.innerHTML = `
+          <span class="slot-time-text">${time}</span>
+          <span class="slot-badge-sold">WYKUPIONE</span>
+        `;
+        container.appendChild(item);
+      }
+    });
+
+    if (noteText) {
+      noteText.style.display = 'block';
+      if (!monthData) {
+        noteText.textContent = 'Ładowanie dostępnych terminów...';
+      } else if (availableCount > 0) {
+        noteText.textContent = `Dostępne terminy w tym dniu: ${availableCount}. Kliknij „Zarezerwuj →”, aby przejść do płatności.`;
+      } else {
+        noteText.textContent = 'Wszystkie godziny w tym dniu są wykupione. Możesz wybrać inny dzień lub złożyć własną propozycję.';
       }
     }
   }
 
   window.changeBookingMonth = function (delta) {
-    // Zablokuj cofanie przed listopad 2026
-    if (delta < 0 && isNovember2026()) {
+    if (delta < 0 && isCurrentOrPastMonth(currentYear, currentMonth)) {
       return;
     }
 
@@ -319,8 +398,26 @@
       currentYear--;
     }
     selectedDay = 1;
+    resetWaitlistForm();
+    const monthKey = formatMonthKey(currentYear, currentMonth);
+    if (isMonthOpen(currentYear, currentMonth)) {
+      loadMentoringSlots(monthKey);
+    }
     renderCalendar();
   };
+
+  function clearActiveCouponUI() {
+    activeCoupon = null;
+    const couponInput = document.getElementById('ws-coupon-input');
+    const couponFeedback = document.getElementById('ws-coupon-feedback');
+    const couponGroup = document.getElementById('couponGroup');
+    if (couponGroup) couponGroup.classList.remove('has-coupon');
+    if (couponInput) couponInput.value = '';
+    if (couponFeedback) {
+      couponFeedback.className = 'coupon-feedback';
+      couponFeedback.textContent = '';
+    }
+  }
 
   window.switchBookingTab = function (tab) {
     document.querySelectorAll('.event-type-btn').forEach(b => b.classList.remove('active'));
@@ -334,6 +431,7 @@
     if (!mentoringView || !workshopView) return;
 
     if (tab === 'warsztaty' || tab === 'workshops') {
+      if (bookingContext !== 'workshop') clearActiveCouponUI();
       bookingContext = 'workshop';
       selectedMentoringSlot = null;
       const b = document.getElementById('btn-opt3');
@@ -344,23 +442,14 @@
       if (selector) selector.style.display = '';
 
       // Przywróć harmonogram warsztatów
-      const group = WORKSHOP_GROUPS[activeGroup] || WORKSHOP_GROUPS.december;
-      const scheduleTitle = document.getElementById('ws-schedule-title');
-      if (scheduleTitle) scheduleTitle.textContent = group.scheduleTitle;
-      const scheduleList = document.getElementById('ws-schedule-list');
-      if (scheduleList) {
-        scheduleList.innerHTML = group.sessions.map((s, idx) => `
-          <div class="schedule-item"${idx === 0 ? ' style="background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.18); color: #ffffff;"' : ''}>
-            <span class="schedule-date"><span class="schedule-num">${s.num}</span> ${s.date}</span>
-            <span class="schedule-time">${s.time}</span>
-          </div>
-        `).join('');
-      }
+      syncWorkshopGroupUI(activeGroup);
+      loadWorkshopGroups();
 
       goToStep1();
       updatePriceDisplay();
     } else if (tab === 'kariera' || tab === 'career') {
-      bookingContext = 'workshop';
+      if (bookingContext !== 'mentoring') clearActiveCouponUI();
+      bookingContext = 'mentoring';
       selectedMentoringSlot = null;
       const b = document.getElementById('btn-opt2');
       if (b) b.classList.add('active');
@@ -368,9 +457,12 @@
       mentoringView.classList.remove('hidden');
       if (selector) selector.style.display = '';
       if (mentoringTitle) mentoringTitle.textContent = 'Mentoring kariery';
+      resetWaitlistForm();
+      loadMentoringSlots(formatMonthKey(currentYear, currentMonth));
       renderCalendar();
     } else {
-      bookingContext = 'workshop';
+      if (bookingContext !== 'mentoring') clearActiveCouponUI();
+      bookingContext = 'mentoring';
       selectedMentoringSlot = null;
       const b = document.getElementById('btn-opt1');
       if (b) b.classList.add('active');
@@ -378,6 +470,8 @@
       mentoringView.classList.remove('hidden');
       if (selector) selector.style.display = '';
       if (mentoringTitle) mentoringTitle.textContent = 'Mentoring biznesowy';
+      resetWaitlistForm();
+      loadMentoringSlots(formatMonthKey(currentYear, currentMonth));
       renderCalendar();
     }
   };
@@ -395,14 +489,7 @@
       basePrice: 400
     };
 
-    activeCoupon = null;
-    const couponInput = document.getElementById('ws-coupon-input');
-    const couponFeedback = document.getElementById('ws-coupon-feedback');
-    if (couponInput) couponInput.value = '';
-    if (couponFeedback) {
-      couponFeedback.className = 'coupon-feedback';
-      couponFeedback.textContent = '';
-    }
+    clearActiveCouponUI();
 
     const mentoringView = document.getElementById('mentoring-view');
     const workshopView = document.getElementById('workshop-view');
@@ -412,7 +499,7 @@
     if (mentoringView) mentoringView.classList.add('hidden');
     if (workshopView) workshopView.classList.add('visible');
     if (groupHeader) groupHeader.style.display = 'none';
-    if (selector) selector.style.display = 'none';
+    if (selector) selector.style.display = '';
 
     // Aktualizacja lewej kolumny Kroku 1
     const scheduleTitle = document.getElementById('ws-schedule-title');
@@ -440,7 +527,7 @@
           </div>
         </div>
         <p class="workshop-note">
-          Konsultacja strategiczna 1:1. Po opłaceniu rezerwacji otrzymasz bezpośredni link do pokoju wideo oraz możliwość przesłania materiałów do analizy przed spotkaniem.
+          Indywidualne szkolenie i konsultacje 1:1. Po opłaceniu rezerwacji otrzymasz bezpośredni link do pokoju wideo oraz możliwość przesłania materiałów przed spotkaniem.
         </p>
       `;
     }
@@ -450,7 +537,7 @@
   };
 
   window.cancelMentoringToCalendar = function () {
-    bookingContext = 'workshop';
+    bookingContext = 'mentoring';
     selectedMentoringSlot = null;
 
     const mentoringView = document.getElementById('mentoring-view');
@@ -471,28 +558,16 @@
   // -------------------------------------------------------------
   const WORKSHOP_BASE_PRICE = 1200;
   let activeCoupon = null;
-  let activeGroup = 'december';
+  let activeGroup = 'january';
 
   const WORKSHOP_GROUPS = {
-    december: {
-      name: 'Grupa grudniowa',
-      label: 'Grupa grudniowa (start 1.12.2026, 19:00)',
-      scheduleTitle: 'Harmonogram cyklu (wtorki 19:00 – 21:00)',
-      status: 'Status: Zapisy otwarte',
-      sessions: [
-        { num: '01', date: '1 grudnia 2026', time: '19:00 – 21:00 (Start cyklu)' },
-        { num: '02', date: '8 grudnia 2026', time: '19:00 – 21:00' },
-        { num: '03', date: '15 grudnia 2026', time: '19:00 – 21:00' },
-        { num: '04', date: '22 grudnia 2026', time: '19:00 – 21:00' },
-        { num: '05', date: '29 grudnia 2026', time: '19:00 – 21:00' },
-        { num: '06', date: '5 stycznia 2027', time: '19:00 – 21:00 (Finał)' }
-      ]
-    },
     january: {
-      name: 'Grupa styczniowa',
-      label: 'Grupa styczniowa (start 12.01.2027, 19:00)',
+      name: 'Grupa styczniowa I',
+      label: 'Grupa styczniowa I (start 12.01.2027, 19:00)',
+      startTime: '19:00',
       scheduleTitle: 'Harmonogram cyklu (wtorki 19:00 – 21:00)',
       status: 'Status: Zapisy otwarte',
+      closed: false,
       sessions: [
         { num: '01', date: '12 stycznia 2027', time: '19:00 – 21:00 (Start cyklu)' },
         { num: '02', date: '19 stycznia 2027', time: '19:00 – 21:00' },
@@ -501,33 +576,99 @@
         { num: '05', date: '9 lutego 2027', time: '19:00 – 21:00' },
         { num: '06', date: '16 lutego 2027', time: '19:00 – 21:00 (Finał)' }
       ]
+    },
+    january2: {
+      name: 'Grupa styczniowa II',
+      label: 'Grupa styczniowa II (start 13.01.2027, 19:00)',
+      startTime: '19:00',
+      scheduleTitle: 'Harmonogram cyklu (środy 19:00 – 21:00)',
+      status: 'Status: Zapisy otwarte',
+      closed: false,
+      sessions: [
+        { num: '01', date: '13 stycznia 2027', time: '19:00 – 21:00 (Start cyklu)' },
+        { num: '02', date: '20 stycznia 2027', time: '19:00 – 21:00' },
+        { num: '03', date: '27 stycznia 2027', time: '19:00 – 21:00' },
+        { num: '04', date: '3 lutego 2027', time: '19:00 – 21:00' },
+        { num: '05', date: '10 lutego 2027', time: '19:00 – 21:00' },
+        { num: '06', date: '17 lutego 2027', time: '19:00 – 21:00 (Finał)' }
+      ]
+    },
+    january3: {
+      name: 'Grupa styczniowa III',
+      label: 'Grupa styczniowa III (start 14.01.2027, 19:00)',
+      startTime: '19:00',
+      scheduleTitle: 'Harmonogram cyklu (czwartki 19:00 – 21:00)',
+      status: 'Status: Zapisy otwarte',
+      closed: false,
+      sessions: [
+        { num: '01', date: '14 stycznia 2027', time: '19:00 – 21:00 (Start cyklu)' },
+        { num: '02', date: '21 stycznia 2027', time: '19:00 – 21:00' },
+        { num: '03', date: '28 stycznia 2027', time: '19:00 – 21:00' },
+        { num: '04', date: '4 lutego 2027', time: '19:00 – 21:00' },
+        { num: '05', date: '11 lutego 2027', time: '19:00 – 21:00' },
+        { num: '06', date: '18 lutego 2027', time: '19:00 – 21:00 (Finał)' }
+      ]
     }
   };
 
-  const VALID_COUPONS = {
-    'CHORWACJA': { percent: 50, label: '-50% (Rabat partnerski)' },
-    'RESICRAFT': { percent: 50, label: '-50% (Rabat partnerski)' },
-    '432834145': { percent: 100, label: '-100% (Bezpłatny dostęp)' }
+  const GROUP_PILL_IDS = {
+    january: 'ws-pill-jan',
+    january2: 'ws-pill-jan2',
+    january3: 'ws-pill-jan3'
   };
 
-  // PRZEŁĄCZANIE GRUPY WARSZTATOWEJ (GRUDZIEŃ / STYCZEŃ)
-  window.switchWorkshopGroup = function (groupId) {
-    if (!WORKSHOP_GROUPS[groupId]) return;
-    activeGroup = groupId;
+  const GROUP_BADGE_IDS = {
+    january: 'ws-badge-jan',
+    january2: 'ws-badge-jan2',
+    january3: 'ws-badge-jan3'
+  };
 
-    const pillDec = document.getElementById('ws-pill-dec');
-    const pillJan = document.getElementById('ws-pill-jan');
-    if (pillDec) pillDec.classList.toggle('active', groupId === 'december');
-    if (pillJan) pillJan.classList.toggle('active', groupId === 'january');
+  function renderWorkshopPills(selectedGroupId) {
+    Object.entries(GROUP_PILL_IDS).forEach(([id, elId]) => {
+      const pill = document.getElementById(elId);
+      const grp = WORKSHOP_GROUPS[id];
+      if (!pill || !grp) return;
 
-    const group = WORKSHOP_GROUPS[groupId];
+      const isActive = id === selectedGroupId;
+      const isClosed = Boolean(grp.closed);
+      const isLastSeat = Boolean(grp.isLastSeat) && !isClosed;
+
+      pill.classList.toggle('active', isActive);
+      pill.classList.toggle('is-closed', isClosed);
+      pill.classList.toggle('is-last-seat', isLastSeat);
+      pill.setAttribute('aria-checked', isActive ? 'true' : 'false');
+
+      const badge = document.getElementById(GROUP_BADGE_IDS[id]);
+      if (badge) {
+        badge.className = 'wg-badge';
+        if (grp.manualClosed) {
+          badge.classList.add('wg-badge-closed');
+          badge.textContent = 'Zamknięta';
+        } else if (grp.isFull || isClosed) {
+          badge.classList.add('wg-badge-closed');
+          badge.textContent = 'Brak miejsc';
+        } else if (isLastSeat) {
+          badge.classList.add('wg-badge-urgent');
+          badge.textContent = '1 miejsce';
+        } else {
+          badge.classList.add('wg-badge-open');
+          badge.textContent = 'Otwarta';
+        }
+      }
+    });
+  }
+
+  function syncWorkshopGroupUI(groupId) {
+    const group = WORKSHOP_GROUPS[groupId] || WORKSHOP_GROUPS.january;
+    renderWorkshopPills(groupId);
+
     const scheduleTitle = document.getElementById('ws-schedule-title');
     if (scheduleTitle) scheduleTitle.textContent = group.scheduleTitle;
 
     const scheduleList = document.getElementById('ws-schedule-list');
     if (scheduleList) {
-      scheduleList.innerHTML = group.sessions.map((s, idx) => `
-        <div class="schedule-item"${idx === 0 ? ' style="background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.18); color: #ffffff;"' : ''}>
+      scheduleList.innerHTML = group.sessions.map(s => `
+        <div class="schedule-item">
           <span class="schedule-date"><span class="schedule-num">${s.num}</span> ${s.date}</span>
           <span class="schedule-time">${s.time}</span>
         </div>
@@ -535,11 +676,73 @@
     }
 
     const statusTag = document.getElementById('ws-group-status');
-    if (statusTag) statusTag.textContent = group.status;
+    if (statusTag) {
+      statusTag.textContent = group.status;
+      statusTag.classList.toggle('is-closed', Boolean(group.closed));
+      statusTag.classList.toggle('is-last-seat', Boolean(group.isLastSeat) && !group.closed);
+    }
+
+    const isClosed = Boolean(group.closed) && bookingContext === 'workshop';
+    const emailInput = document.getElementById('ws-email');
+    const couponInput = document.getElementById('ws-coupon-input');
+    const couponBtn = document.getElementById('ws-coupon-btn');
+    const submitBtn = document.getElementById('ws-submit-btn');
+    if (emailInput) emailInput.disabled = isClosed;
+    if (couponInput) couponInput.disabled = isClosed;
+    if (couponBtn) couponBtn.disabled = isClosed;
+    if (submitBtn) submitBtn.disabled = isClosed;
+
+    updatePriceDisplay();
 
     if (typeof updateStep2Summary === 'function' && currentStep === 2) {
       updateStep2Summary();
     }
+  }
+
+  async function loadWorkshopGroups() {
+    try {
+      const res = await fetch('/api/workshop-groups', { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || !data.groups) return;
+
+      for (const [id, srv] of Object.entries(data.groups)) {
+        if (!WORKSHOP_GROUPS[id]) continue;
+        WORKSHOP_GROUPS[id].remainingSeats = srv.remainingSeats;
+        WORKSHOP_GROUPS[id].isFull = Boolean(srv.isFull);
+        WORKSHOP_GROUPS[id].isLastSeat = Boolean(srv.isLastSeat);
+        WORKSHOP_GROUPS[id].manualClosed = Boolean(srv.manualClosed);
+        WORKSHOP_GROUPS[id].closed = Boolean(srv.closed);
+        if (srv.statusText) {
+          WORKSHOP_GROUPS[id].status = srv.statusText;
+        }
+      }
+
+      if (WORKSHOP_GROUPS[activeGroup]?.closed) {
+        const firstOpen = Object.keys(WORKSHOP_GROUPS).find(id => !WORKSHOP_GROUPS[id].closed);
+        if (firstOpen) activeGroup = firstOpen;
+      }
+
+      if (bookingContext === 'workshop') {
+        if (WORKSHOP_GROUPS[activeGroup]?.closed && currentStep === 2) {
+          goToStep1();
+        }
+        syncWorkshopGroupUI(activeGroup);
+      } else {
+        renderWorkshopPills(activeGroup);
+      }
+    } catch (e) {
+      console.warn('Nie udało się pobrać dostępności grup warsztatowych:', e);
+    }
+  }
+
+  // PRZEŁĄCZANIE GRUPY WARSZTATOWEJ
+  window.switchWorkshopGroup = function (groupId) {
+    if (!WORKSHOP_GROUPS[groupId]) return;
+    activeGroup = groupId;
+    if (WORKSHOP_GROUPS[groupId].closed && currentStep === 2 && bookingContext === 'workshop') {
+      goToStep1();
+    }
+    syncWorkshopGroupUI(groupId);
   };
 
   // ROZWIJANIE POLA KODU RABATOWEGO
@@ -653,7 +856,9 @@
     }
 
     if (submitBtnText) {
-      if (finalPrice === 0) {
+      if (!isMentoring && WORKSHOP_GROUPS[activeGroup]?.closed) {
+        submitBtnText.textContent = 'Zapisy na tę grupę są zamknięte';
+      } else if (finalPrice === 0) {
         submitBtnText.textContent = 'Zatwierdź bezpłatną rezerwację (0 PLN)';
       } else {
         submitBtnText.textContent = `Zarezerwuj i przejdź do płatności (${finalPrice.toLocaleString('pl-PL')} PLN)`;
@@ -686,11 +891,13 @@
     const input = document.getElementById('ws-coupon-input');
     const feedback = document.getElementById('ws-coupon-feedback');
     const applyBtn = document.getElementById('ws-coupon-btn');
+    const couponGroup = document.getElementById('couponGroup');
     if (!input) return;
     const code = input.value.trim().toUpperCase();
 
     if (!code) {
       activeCoupon = null;
+      if (couponGroup) couponGroup.classList.remove('has-coupon');
       if (feedback) {
         feedback.className = 'coupon-feedback';
         feedback.textContent = '';
@@ -709,7 +916,7 @@
       const res = await fetch('/api/validate-coupon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code })
+        body: JSON.stringify({ code, context: bookingContext })
       });
       const data = await res.json();
 
@@ -717,14 +924,22 @@
         activeCoupon = {
           code: data.code,
           percent: data.discountPercent,
-          label: `-${data.discountPercent}% (${data.discountPercent === 100 ? 'Bezpłatny dostęp' : 'Rabat partnerski'})`
+          label: data.label || `-${data.discountPercent}% (${data.discountPercent === 100 ? 'Bezpłatny dostęp' : 'Rabat partnerski'})`
         };
+        if (couponGroup) couponGroup.classList.add('has-coupon');
+        if (window.trackFunnelEvent) {
+          window.trackFunnelEvent('apply_coupon', { coupon: data.code, discount_percent: data.discountPercent, item_category: bookingContext, valid: true });
+        }
         if (feedback) {
           feedback.className = 'coupon-feedback success';
           feedback.innerHTML = `✓ Naliczono zniżkę: <strong>${activeCoupon.label}</strong>`;
         }
       } else {
         activeCoupon = null;
+        if (couponGroup) couponGroup.classList.remove('has-coupon');
+        if (window.trackFunnelEvent) {
+          window.trackFunnelEvent('apply_coupon', { coupon: code, item_category: bookingContext, valid: false });
+        }
         if (feedback) {
           feedback.className = 'coupon-feedback error';
           feedback.textContent = `✕ ${data.error || 'Nieprawidłowy kod rabatowy.'}`;
@@ -733,6 +948,7 @@
     } catch (err) {
       console.error('Błąd walidacji kodu rabatowego:', err);
       activeCoupon = null;
+      if (couponGroup) couponGroup.classList.remove('has-coupon');
       if (feedback) {
         feedback.className = 'coupon-feedback error';
         feedback.textContent = '✕ Błąd połączenia przy sprawdzaniu kodu.';
@@ -754,6 +970,7 @@
 
   window.handleStep1Submit = function (e) {
     if (e && e.preventDefault) e.preventDefault();
+    if (bookingContext === 'workshop' && WORKSHOP_GROUPS[activeGroup]?.closed) return;
     const emailInput = document.getElementById('ws-email');
     if (!emailInput) return;
     const email = emailInput.value.trim();
@@ -801,6 +1018,12 @@
 
     updateStep2Summary();
     if (container) container.scrollTop = 0;
+    if (window.trackFunnelEvent) {
+      window.trackFunnelEvent('begin_checkout', {
+        item_category: bookingContext,
+        coupon: activeCoupon ? activeCoupon.code : ''
+      });
+    }
   };
 
   window.goToStep1 = function () {
@@ -815,13 +1038,8 @@
     const navPill = document.querySelector('.step2-nav-pill');
     const backBtn = document.querySelector('.btn-back-step1');
 
-    if (bookingContext === 'workshop') {
-      if (selector) selector.style.display = '';
-      if (groupHeader) groupHeader.style.display = '';
-    } else {
-      if (selector) selector.style.display = 'none';
-      if (groupHeader) groupHeader.style.display = 'none';
-    }
+    if (selector) selector.style.display = '';
+    if (groupHeader) groupHeader.style.display = (bookingContext === 'workshop') ? '' : 'none';
 
     if (navPill) navPill.textContent = 'Krok 2 z 2 • Dane do faktury i płatność';
     if (backBtn) backBtn.style.visibility = 'visible';
@@ -873,12 +1091,15 @@
         guaranteeItems[2].textContent = 'Indywidualna sesja 1:1 dopasowana do Twoich celów';
       }
     } else {
-      const selectedGroupData = WORKSHOP_GROUPS[activeGroup] || WORKSHOP_GROUPS.december;
+      const selectedGroupData = WORKSHOP_GROUPS[activeGroup] || WORKSHOP_GROUPS.january;
       if (badgeEvent) badgeEvent.textContent = 'Warsztaty AI';
       if (eventTitle) eventTitle.textContent = 'Cykl 6 spotkań online na żywo';
       if (summaryGroup) {
-        const firstDate = (selectedGroupData.sessions && selectedGroupData.sessions[0]) ? selectedGroupData.sessions[0].date : '1 grudnia 2026';
-        summaryGroup.textContent = `${selectedGroupData.name} (start ${firstDate}, 19:00)`;
+        const firstDate = (selectedGroupData.sessions && selectedGroupData.sessions[0]) ? selectedGroupData.sessions[0].date : '';
+        const startTime = selectedGroupData.startTime || '19:00';
+        summaryGroup.textContent = firstDate
+          ? `${selectedGroupData.name} (start ${firstDate}, ${startTime})`
+          : selectedGroupData.label;
       }
       if (guaranteeItems && guaranteeItems.length >= 3) {
         guaranteeItems[2].textContent = 'Dostęp do nagrań i materiałów warsztatowych';
@@ -1070,7 +1291,11 @@
       return;
     }
     if (!street) { streetInput.focus(); return; }
-    if (!zip) { zipInput.focus(); return; }
+    if (!zip || !/^\d{2}-\d{3}$/.test(zip)) {
+      zipInput.focus();
+      alert('Proszę podać poprawny kod pocztowy w formacie 00-000.');
+      return;
+    }
     if (!city) { cityInput.focus(); return; }
 
     const consentTerms = document.getElementById('ws2-consent-terms');
@@ -1090,7 +1315,7 @@
     if (btnText) btnText.textContent = 'Rezerwacja w toku...';
 
     const isMentoring = (bookingContext === 'mentoring');
-    const selectedGroupData = WORKSHOP_GROUPS[activeGroup] || WORKSHOP_GROUPS.december;
+    const selectedGroupData = WORKSHOP_GROUPS[activeGroup] || WORKSHOP_GROUPS.january;
 
     const finalEmail = currentReservationEmail || (document.getElementById('ws-email') ? document.getElementById('ws-email').value.trim() : '');
     if (!finalEmail) {
@@ -1100,6 +1325,7 @@
       return;
     }
 
+    const consentExecution = Boolean(document.getElementById('ws2-consent-execution')?.checked);
     const endpoint = isMentoring ? '/api/reserve-mentoring' : '/api/reserve-workshop';
     const payload = isMentoring ? {
       name,
@@ -1115,7 +1341,8 @@
       invoiceCompanyName: (step2BuyerType === 'company') ? name : '',
       invoiceStreet: street,
       invoicePostalCode: zip,
-      invoiceCity: city
+      invoiceCity: city,
+      consentImmediateExecution: consentExecution
     } : {
       name,
       email: finalEmail,
@@ -1128,10 +1355,18 @@
       invoiceCompanyName: (step2BuyerType === 'company') ? name : '',
       invoiceStreet: street,
       invoicePostalCode: zip,
-      invoiceCity: city
+      invoiceCity: city,
+      consentImmediateExecution: consentExecution
     };
 
     try {
+      if (window.trackFunnelEvent) {
+        window.trackFunnelEvent('add_payment_info', {
+          item_category: bookingContext,
+          buyer_type: step2BuyerType,
+          payment_type: activePaymentMode
+        });
+      }
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1141,16 +1376,24 @@
       const data = await res.json();
 
       if (res.ok) {
-        // SCENARIUSZ 1: Przekierowanie do bramki Paynow (docelowo)
+        // SCENARIUSZ 1: Przekierowanie do bramki Paynow
         if (data.redirectUrl) {
+          try {
+            sessionStorage.setItem('lp_last_paynow_order', JSON.stringify({
+              orderId: data.externalId || '',
+              amountPln: data.amountPln !== undefined ? Number(data.amountPln) : null,
+              context: bookingContext
+            }));
+          } catch (e) {}
           if (btnText) btnText.textContent = 'Przekierowanie do Paynow...';
           window.location.href = data.redirectUrl;
           return;
         }
 
         if (isMentoring) {
-          // Natychmiastowe odświeżenie danych o slotach (nowy wolny termin z puli fake_booked)
-          loadMentoringSlots(true);
+          loadMentoringSlots(formatMonthKey(currentYear, currentMonth), true);
+        } else {
+          loadWorkshopGroups();
         }
 
         // SCENARIUSZ 2: Wyświetlenie Karty Płatności w prawej kolumnie Kroku 2
@@ -1162,26 +1405,37 @@
 
           const navPill = document.querySelector('.step2-nav-pill');
           const backBtn = document.querySelector('.btn-back-step1');
-          if (navPill) navPill.textContent = 'Potwierdzenie • Dane do przelewu';
+          if (navPill) navPill.textContent = data.isZeroPayment ? 'Potwierdzenie rezerwacji' : 'Potwierdzenie • Dane do przelewu';
           if (backBtn) backBtn.style.visibility = 'hidden';
 
-          const itemTitle = isMentoring
-            ? `sesji <strong>${selectedMentoringSlot.title}</strong> (${formatPolishDate(selectedMentoringSlot.dateStr)}, godz. ${selectedMentoringSlot.time})`
-            : `w grupie <strong>${selectedGroupData.name}</strong>`;
+          const itemTitleHtml = isMentoring
+            ? `sesji <strong>${escapeHtml(selectedMentoringSlot.title)}</strong> (${escapeHtml(formatPolishDate(selectedMentoringSlot.dateStr))}, godz. ${escapeHtml(selectedMentoringSlot.time)})`
+            : `w grupie <strong>${escapeHtml(selectedGroupData.name)}</strong>`;
+          const itemTitleText = isMentoring
+            ? `${selectedMentoringSlot.title} (${selectedMentoringSlot.dateStr}, ${selectedMentoringSlot.time})`
+            : `${selectedGroupData.name}`;
 
           if (data.isZeroPayment) {
+            if (window.trackFunnelEvent) {
+              window.trackFunnelEvent('purchase', {
+                transaction_id: data.invoiceNumber || '',
+                value: 0,
+                currency: 'PLN',
+                item_category: bookingContext
+              });
+            }
             paymentBox.innerHTML = `
               <div class="reservation-success-box" style="display: flex;">
                 <div class="success-icon">✓</div>
                 <h4 class="success-title">Rezerwacja bezpłatna potwierdzona</h4>
                 <p class="success-desc">
-                  Dziękujemy, <strong>${name}</strong>!<br>
-                  Twoje miejsce ${itemTitle} zostało pomyślnie zarezerwowane ze 100% rabatem specjalnym.<br>
-                  Potwierdzenie oraz linki do spotkań zostały wysłane na <strong>${finalEmail}</strong>.
+                  Dziękujemy, <strong>${escapeHtml(name)}</strong>!<br>
+                  Twoje miejsce ${itemTitleHtml} zostało pomyślnie zarezerwowane ze 100% rabatem specjalnym.<br>
+                  Potwierdzenie oraz linki do spotkań zostały wysłane na <strong>${escapeHtml(finalEmail)}</strong>.
                   ${data.invoiceUrl ? `
                     <div style="margin-top: 14px;">
-                      <a href="${data.invoiceUrl}" target="_blank" class="invoice-download-btn">
-                        📄 Pobierz e-Fakturę KSeF (${data.invoiceNumber || 'Faktura VAT'})
+                      <a href="${escapeHtml(data.invoiceUrl)}" target="_blank" class="invoice-download-btn">
+                        📄 Pobierz e-Fakturę KSeF (${escapeHtml(data.invoiceNumber || 'Faktura VAT')})
                       </a>
                     </div>
                   ` : ''}
@@ -1221,14 +1475,14 @@
             const accountFormatted = transfer.accountFormatted || transfer.account || '46 1140 2004 0000 3902 8547 5429';
             const accountRaw = transfer.accountRaw || transfer.rawAccount || '46114020040000390285475429';
             const recipient = transfer.recipient || 'POLSKA GRUPA PROPTECH SP. Z O.O.';
-            const transferTitle = transfer.title || `${itemTitle} ${invoiceNum}`;
+            const transferTitle = transfer.title || `${itemTitleText} ${invoiceNum}`;
             const amountFormatted = transfer.amountFormatted || `${transfer.amount !== undefined ? Number(transfer.amount).toFixed(2) : (data.amountPln !== undefined ? Number(data.amountPln).toFixed(2) : '')} PLN`;
 
             paymentBox.innerHTML = `
-              <div class="transfer-status-pill">✓ Miejsce wstępnie zablokowane na 24h</div>
+              <div class="transfer-status-pill">✓ Proforma wystawiona (ważna 24h)</div>
               <div class="transfer-greeting-text">
                 Dziękujemy, <strong>${escapeHtml(name)}</strong>!<br>
-                Rezerwacja ${escapeHtml(itemTitle)} została zarejestrowana (nr <strong>${escapeHtml(invoiceNum)}</strong>).
+                Zgłoszenie ${itemTitleHtml} zostało zarejestrowane (nr <strong>${escapeHtml(invoiceNum)}</strong>). Miejsce zostanie zagwarantowane po zaksięgowaniu wpłaty.
               </div>
 
               <div class="bank-transfer-card">
@@ -1273,14 +1527,19 @@
                   </a>
                 ` : ''}
                 <div class="transfer-subnote-text">
-                  Potwierdzenie rezerwacji zostało wysłane na <strong>${escapeHtml(finalEmail)}</strong>.<br>
-                  Po zaksięgowaniu wpłaty dokument zostanie przekształcony w e-Fakturę VAT KSeF.
+                  Potwierdzenie zgłoszenia zostało wysłane na <strong>${escapeHtml(finalEmail)}</strong>.<br>
+                  Po zaksięgowaniu wpłaty dokument zostanie przekształcony w e-Fakturę VAT KSeF, a miejsce w grupie zostanie potwierdzone.
                 </div>
               </div>
             `;
           }
         }
       } else {
+        if (!isMentoring && (res.status === 409 || data.groupFull)) {
+          loadWorkshopGroups();
+        } else if (isMentoring && res.status === 409) {
+          loadMentoringSlots(formatMonthKey(currentYear, currentMonth), true);
+        }
         alert('Wystąpił problem: ' + (data.error || 'Spróbuj ponownie.'));
         if (btn) btn.disabled = false;
         updateStep2Summary();
@@ -1314,12 +1573,12 @@
       btn.textContent = 'Zapisywanie...';
     }
 
-    const isProposal = isDecember2026();
+    const isProposal = isMonthOpen(currentYear, currentMonth);
 
     try {
       const titleEl = document.getElementById('mentoring-active-title');
       const endpoint = isProposal ? '/api/propose-slot' : '/api/waitlist';
-      await fetch(endpoint, {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1330,8 +1589,17 @@
           isProposal
         })
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Błąd zapisu');
+      }
     } catch (err) {
-      // Ignore silent network errors
+      alert('Nie udało się zapisać zgłoszenia: ' + (err.message || 'Spróbuj ponownie.'));
+      if (btn) {
+        btn.disabled = false;
+        updateWaitlistSidebar(isProposal);
+      }
+      return;
     }
 
     const formEl = document.getElementById('waitlist-form');
@@ -1396,6 +1664,9 @@
     document.body.classList.add('is-modal-open');
     isModalOpen = true;
     window.isModalOpen = true;
+    if (window.trackFunnelEvent) {
+      window.trackFunnelEvent('open_booking_modal', { tab: tab || 'biznes' });
+    }
 
     // Tylko jeśli użytkownik NIE jest w Scenie 2, synchronizujemy widok z Hotspotem DNA Sceny 1
     if (!inSection2) {
@@ -1494,6 +1765,7 @@
     });
 
     loadMentoringSlots();
+    loadWorkshopGroups();
     renderCalendar();
     updatePriceDisplay();
 
@@ -1504,26 +1776,116 @@
       });
     }
 
-    // Sprawdzenie powrotu z bramki płatności Paynow (?payment=success)
+    // Sprawdzenie powrotu z bramki płatności Paynow (?payment=success|cancel|error)
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('payment') === 'success') {
+      const paymentStatusParam = params.get('payment');
+      if (paymentStatusParam === 'success' || paymentStatusParam === 'cancel' || paymentStatusParam === 'error') {
         const orderId = params.get('order') || '';
-        setTimeout(() => {
-          window.openBookingModal('warsztaty');
-          const formEl = document.getElementById('workshop-form');
-          const successBox = document.getElementById('ws-success-box');
-          const successDesc = document.getElementById('ws-success-desc');
-          if (formEl) formEl.style.display = 'none';
-          if (successBox) successBox.style.display = 'flex';
-          if (successDesc) {
-            successDesc.innerHTML = `
-              Płatność przez Paynow zakończona pomyślnie!<br>
-              Twoje miejsce w warsztatach zostało opłacone i potwierdzone${orderId ? ` (Zamówienie: ${orderId})` : ''}.<br>
-              Szczegóły oraz harmonogram spotkań przesłaliśmy na Twój adres e-mail.
-            `;
+        const isMentoringOrder = orderId.startsWith('ment-');
+
+        (async () => {
+          let orderInfo = null;
+          let storedOrder = null;
+          try {
+            storedOrder = JSON.parse(sessionStorage.getItem('lp_last_paynow_order') || 'null');
+          } catch (e) {}
+
+          if (orderId) {
+            try {
+              const stRes = await fetch(`/api/order-status?order=${encodeURIComponent(orderId)}`, { cache: 'no-store' });
+              if (stRes.ok) orderInfo = await stRes.json();
+            } catch (e) {}
           }
-        }, 400);
+
+          loadWorkshopGroups();
+          if (isMentoringOrder || orderInfo?.type === 'mentoring') {
+            loadMentoringSlots(formatMonthKey(currentYear, currentMonth), true);
+          }
+
+          const effectiveAmount = (orderInfo && typeof orderInfo.amountPln === 'number')
+            ? orderInfo.amountPln
+            : (storedOrder && (!orderId || storedOrder.orderId === orderId) && typeof storedOrder.amountPln === 'number')
+              ? storedOrder.amountPln
+              : ((isMentoringOrder || orderInfo?.type === 'mentoring') ? 400 : WORKSHOP_BASE_PRICE);
+
+          const isRejected = paymentStatusParam !== 'success' || ['rejected', 'expired', 'abandoned', 'cancelled'].includes(orderInfo?.status);
+          const isPendingWebhook = !isRejected && orderInfo?.found && orderInfo.status !== 'confirmed' && orderInfo.status !== 'paid';
+
+          if (!isRejected && window.trackFunnelEvent) {
+            window.trackFunnelEvent('purchase', {
+              transaction_id: orderId,
+              value: effectiveAmount,
+              currency: 'PLN',
+              item_category: (isMentoringOrder || orderInfo?.type === 'mentoring') ? 'mentoring' : 'workshop'
+            });
+          }
+
+          try {
+            if (storedOrder && (!orderId || storedOrder.orderId === orderId)) {
+              sessionStorage.removeItem('lp_last_paynow_order');
+            }
+          } catch (e) {}
+
+          setTimeout(() => {
+            window.openBookingModal((isMentoringOrder || orderInfo?.type === 'mentoring') ? 'biznes' : 'warsztaty');
+            const mentoringView = document.getElementById('mentoring-view');
+            const workshopView = document.getElementById('workshop-view');
+            const selector = document.querySelector('.event-type-selector');
+            const groupHeader = document.querySelector('.workshop-group-header');
+            const step1El = document.getElementById('workshop-step-1');
+            const step2El = document.getElementById('workshop-step-2');
+            const formView = document.getElementById('ws2-invoice-form-view');
+            const paymentBox = document.getElementById('ws2-payment-box');
+            const navPill = document.querySelector('.step2-nav-pill');
+            const backBtn = document.querySelector('.btn-back-step1');
+
+            if (mentoringView) mentoringView.classList.add('hidden');
+            if (workshopView) workshopView.classList.add('visible');
+            if (selector) selector.style.display = 'none';
+            if (groupHeader) groupHeader.style.display = 'none';
+            if (step1El) step1El.style.display = 'none';
+            if (step2El) step2El.style.display = 'flex';
+            if (formView) formView.style.display = 'none';
+            if (navPill) navPill.textContent = isRejected ? 'Status płatności • Paynow' : 'Potwierdzenie płatności • Paynow';
+            if (backBtn) backBtn.style.visibility = isRejected ? 'visible' : 'hidden';
+
+            if (paymentBox) {
+              paymentBox.style.display = 'block';
+              if (isRejected) {
+                paymentBox.innerHTML = `
+                  <div class="reservation-success-box" style="display: flex; background: #fef2f2; border-color: #fecaca;">
+                    <div class="success-icon" style="background: #dc2626; color: #ffffff;">✕</div>
+                    <h4 class="success-title" style="color: #991b1b;">Płatność nie została sfinalizowana</h4>
+                    <p class="success-desc" style="color: #7f1d1d;">
+                      Twoja transakcja${orderId ? ` (<strong>${escapeHtml(orderId)}</strong>)` : ''} została anulowana lub wygasła.<br>
+                      Możesz wrócić do wyboru terminu i ponowić rezerwację w dowolnym momencie.
+                    </p>
+                  </div>
+                `;
+              } else {
+                const invBtn = (orderInfo?.invoiceUrl && orderInfo?.isProforma === false) ? `
+                  <div style="margin-top: 14px;">
+                    <a href="${escapeHtml(orderInfo.invoiceUrl)}" target="_blank" class="invoice-download-btn">
+                      📄 Pobierz e-Fakturę KSeF (${escapeHtml(orderInfo.invoiceNumber || 'Faktura VAT')})
+                    </a>
+                  </div>
+                ` : '';
+                paymentBox.innerHTML = `
+                  <div class="reservation-success-box" style="display: flex;">
+                    <div class="success-icon">✓</div>
+                    <h4 class="success-title">${isPendingWebhook ? 'Płatność w trakcie księgowania' : 'Płatność przez Paynow zakończona pomyślnie!'}</h4>
+                    <p class="success-desc">
+                      Dziękujemy! Twoje zamówienie${orderId ? ` (<strong>${escapeHtml(orderId)}</strong>)` : ''} zostało zarejestrowane.<br>
+                      Faktura VAT, potwierdzenie rezerwacji oraz szczegóły spotkania zostaną wysłane na Twój adres e-mail niezwłocznie po autoryzacji bramki.
+                      ${invBtn}
+                    </p>
+                  </div>
+                `;
+              }
+            }
+          }, 300);
+        })();
       }
     } catch (e) {}
   }

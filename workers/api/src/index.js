@@ -85,16 +85,94 @@ const BASE_MENTORING_PRICE = 400;
 const DEFAULT_COUPONS = {
   'CHORWACJA': { code: 'CHORWACJA', discountPercent: 50, label: '-50% (Rabat partnerski)', affiliateName: 'Partner Chorwacja', active: true, maxUses: null, createdAt: '2026-11-05T00:00:00.000Z' },
   'RESICRAFT': { code: 'RESICRAFT', discountPercent: 50, label: '-50% (Rabat partnerski)', affiliateName: 'Resicraft', active: true, maxUses: null, createdAt: '2026-11-05T00:00:00.000Z' },
-  '432834145': { code: '432834145', discountPercent: 100, label: '-100% (Bezpłatny dostęp)', affiliateName: 'VIP / Wewnętrzny', active: true, maxUses: null, createdAt: '2026-11-05T00:00:00.000Z' }
+  '432834145': { code: '432834145', discountPercent: 100, label: '-100% (Bezpłatny dostęp)', affiliateName: 'VIP / Wewnętrzny', active: true, maxUses: null, createdAt: '2026-11-05T00:00:00.000Z' },
+  'ŚWIĘTA': { code: 'ŚWIĘTA', discountPercent: 50, label: '-50% (Promocja świąteczna — tylko warsztaty)', affiliateName: 'Kampania Świąteczna', active: true, maxUses: null, applicableTo: ['workshop'], createdAt: '2026-12-17T00:00:00.000Z' }
 };
+
+function isCouponApplicable(couponObj, context) {
+  if (!couponObj) return false;
+  if (!Array.isArray(couponObj.applicableTo) || couponObj.applicableTo.length === 0) return true;
+  if (!context) return true;
+  return couponObj.applicableTo.includes(context);
+}
+
+function isActiveCouponUsage(r) {
+  if (!r) return false;
+  const st = String(r.paymentStatus || '').toLowerCase();
+  return !['rejected', 'expired', 'abandoned', 'cancelled'].includes(st);
+}
+
+function isCouponMaxUsesReached(couponObj, code, reservations) {
+  if (!couponObj || couponObj.maxUses === null || couponObj.maxUses === undefined) return false;
+  const max = Number(couponObj.maxUses);
+  if (!(max > 0)) return false;
+  const usedCount = (reservations || []).filter(r => r.coupon === code && isActiveCouponUsage(r)).length;
+  return usedCount >= max;
+}
+
+async function createCalBookingSafe({ eventTypeId, startIso, name, email, phone, note }) {
+  if (!startIso) return false;
+  try {
+    const calRes = await fetch('https://api.cal.com/v2/bookings', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${CAL_API_KEY}`,
+        'Content-Type': 'application/json',
+        'cal-api-version': '2024-08-13'
+      },
+      body: JSON.stringify({
+        eventTypeId,
+        start: startIso,
+        attendee: {
+          name,
+          email,
+          timeZone: 'Europe/Warsaw',
+          phoneNumber: phone || undefined
+        },
+        metadata: {
+          source: 'lukasz.poruszek.pl',
+          note: note || ''
+        }
+      })
+    });
+    if (!calRes.ok) {
+      const errTxt = await calRes.text().catch(() => '');
+      console.warn(`[Cal.com] HTTP ${calRes.status}:`, errTxt);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error('[Cal.com] Error:', err);
+    return false;
+  }
+}
+
+function getCouponScopeError(couponObj) {
+  if (Array.isArray(couponObj?.applicableTo) && couponObj.applicableTo.length === 1 && couponObj.applicableTo[0] === 'workshop') {
+    return 'Ten kod rabatowy obowiązuje wyłącznie na warsztaty.';
+  }
+  if (Array.isArray(couponObj?.applicableTo) && couponObj.applicableTo.length === 1 && couponObj.applicableTo[0] === 'mentoring') {
+    return 'Ten kod rabatowy obowiązuje wyłącznie na mentoring 1:1.';
+  }
+  return 'Ten kod rabatowy nie obowiązuje dla wybranej usługi.';
+}
 
 async function getCouponsMap(env) {
   if (env && env.RESERVATIONS) {
     const stored = await env.RESERVATIONS.get('coupons_config', { type: 'json' });
     if (stored && typeof stored === 'object' && Object.keys(stored).length > 0) {
+      if (!stored['ŚWIĘTA']) {
+        const seeded = await env.RESERVATIONS.get('coupons_seeded_swieta');
+        if (!seeded) {
+          stored['ŚWIĘTA'] = DEFAULT_COUPONS['ŚWIĘTA'];
+          await env.RESERVATIONS.put('coupons_config', JSON.stringify(stored));
+          await env.RESERVATIONS.put('coupons_seeded_swieta', '1');
+        }
+      }
       return stored;
     }
     await env.RESERVATIONS.put('coupons_config', JSON.stringify(DEFAULT_COUPONS));
+    await env.RESERVATIONS.put('coupons_seeded_swieta', '1');
   }
   return { ...DEFAULT_COUPONS };
 }
@@ -121,6 +199,132 @@ async function listAllReservations(env) {
   return results;
 }
 
+const WORKSHOP_MAX_SEATS = 5;
+
+const WORKSHOP_GROUPS_CONFIG = {
+  december: {
+    id: 'december',
+    name: 'Grupa grudniowa',
+    label: 'Grupa grudniowa (start 1.12.2026, 19:00)',
+    startDateIso: '2026-12-01T18:00:00.000Z',
+    manualClosed: true,
+    maxSeats: WORKSHOP_MAX_SEATS
+  },
+  january: {
+    id: 'january',
+    name: 'Grupa styczniowa I',
+    label: 'Grupa styczniowa I (start 12.01.2027, 19:00)',
+    startDateIso: '2027-01-12T18:00:00.000Z',
+    manualClosed: false,
+    maxSeats: WORKSHOP_MAX_SEATS
+  },
+  january2: {
+    id: 'january2',
+    name: 'Grupa styczniowa II',
+    label: 'Grupa styczniowa II (start 13.01.2027, 19:00)',
+    startDateIso: '2027-01-13T18:00:00.000Z',
+    manualClosed: false,
+    maxSeats: WORKSHOP_MAX_SEATS
+  },
+  january3: {
+    id: 'january3',
+    name: 'Grupa styczniowa III',
+    label: 'Grupa styczniowa III (start 14.01.2027, 19:00)',
+    startDateIso: '2027-01-14T18:00:00.000Z',
+    manualClosed: false,
+    maxSeats: WORKSHOP_MAX_SEATS
+  }
+};
+
+function resolveWorkshopGroupId(r) {
+  if (!r) return null;
+  if (r.type && r.type !== 'workshop') return null;
+  if (!r.type && r.event && !String(r.event).toLowerCase().includes('warsztat')) return null;
+  if (r.groupId && WORKSHOP_GROUPS_CONFIG[r.groupId]) return r.groupId;
+  const g = String(r.group || '').toLowerCase();
+  if (g.includes('grudniow') || g.includes('1.12.2026') || g.includes('1 grudnia 2026')) return 'december';
+  if (g.includes('styczniowa iii') || g.includes('14.01.2027') || g.includes('14 stycznia 2027')) return 'january3';
+  if (g.includes('styczniowa ii') || g.includes('13.01.2027') || g.includes('13 stycznia 2027')) return 'january2';
+  if (g.includes('styczniowa i') || g.includes('12.01.2027') || g.includes('12 stycznia 2027')) return 'january';
+  return null;
+}
+
+function isPaidWorkshopReservation(r) {
+  return Boolean(r && (r.paymentStatus === 'confirmed' || r.paymentStatus === 'paid'));
+}
+
+function isPendingWorkshopReservation(r) {
+  return Boolean(r && typeof r.paymentStatus === 'string' && r.paymentStatus.startsWith('pending'));
+}
+
+async function getWorkshopGroupsStatus(env, preloadedReservations = null) {
+  const reservations = preloadedReservations || await listAllReservations(env);
+  const counts = {};
+  for (const id of Object.keys(WORKSHOP_GROUPS_CONFIG)) {
+    counts[id] = { paidSeats: 0, pendingSeats: 0 };
+  }
+  for (const r of reservations) {
+    const gid = resolveWorkshopGroupId(r);
+    if (!gid || !counts[gid]) continue;
+    if (isPaidWorkshopReservation(r)) counts[gid].paidSeats += 1;
+    else if (isPendingWorkshopReservation(r)) counts[gid].pendingSeats += 1;
+  }
+
+  const nowMs = Date.now();
+  const groups = {};
+  for (const [id, cfg] of Object.entries(WORKSHOP_GROUPS_CONFIG)) {
+    const paidSeats = counts[id].paidSeats;
+    const pendingSeats = counts[id].pendingSeats;
+    const maxSeats = cfg.maxSeats;
+    const remainingSeats = Math.max(0, maxSeats - paidSeats);
+    const isFull = paidSeats >= maxSeats;
+    const isPastStart = Boolean(cfg.startDateIso && nowMs >= new Date(cfg.startDateIso).getTime());
+    const manualClosed = Boolean(cfg.manualClosed || isPastStart);
+    const isLastSeat = !manualClosed && remainingSeats === 1;
+    const closed = Boolean(manualClosed || isFull);
+    let statusText = 'Status: Zapisy otwarte';
+    if (manualClosed) {
+      statusText = 'Status: Zapisy zamknięte';
+    } else if (isFull) {
+      statusText = 'Status: Brak miejsc';
+    } else if (isLastSeat) {
+      statusText = 'Status: Zostało ostatnie 1 miejsce!';
+    }
+    groups[id] = {
+      ...cfg,
+      manualClosed,
+      isPastStart,
+      paidSeats,
+      pendingSeats,
+      remainingSeats,
+      isFull,
+      isLastSeat,
+      closed,
+      statusText
+    };
+  }
+  return groups;
+}
+
+function toPublicWorkshopGroups(groups) {
+  const pub = {};
+  for (const [id, g] of Object.entries(groups)) {
+    pub[id] = {
+      id: g.id,
+      name: g.name,
+      label: g.label,
+      startDateIso: g.startDateIso,
+      manualClosed: g.manualClosed,
+      isFull: g.isFull,
+      isLastSeat: g.isLastSeat,
+      remainingSeats: g.isLastSeat ? 1 : null,
+      closed: g.closed,
+      statusText: g.statusText
+    };
+  }
+  return pub;
+}
+
 function isAdminAuthorized(request, env) {
   const expected = (env && env.ADMIN_KEY) ? env.ADMIN_KEY : 'lp-admin-2026';
   const headerKey = request.headers.get('X-Admin-Key') || '';
@@ -143,7 +347,73 @@ export const SELLER_DATA = {
 };
 
 export const DECEMBER_HOLIDAYS = [24, 25, 26, 31];
-const DAILY_HOURS = ['15:00', '16:30', '18:00'];
+const DAILY_HOURS = ['14:00', '15:30', '17:00'];
+
+function getWarsawDateParts(date = new Date()) {
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Warsaw',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+  const parts = fmt.formatToParts(date);
+  const map = {};
+  for (const p of parts) map[p.type] = p.value;
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+    day: Number(map.day),
+    dateStr: `${map.year}-${map.month}-${map.day}`,
+    monthKey: `${map.year}-${map.month}`
+  };
+}
+
+function getEasterSunday(year) {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function getPolishHolidaysForMonth(year, month1to12) {
+  const holidays = new Set();
+  const addIfMatch = (dt) => {
+    if (dt.getUTCFullYear() === year && dt.getUTCMonth() + 1 === month1to12) {
+      holidays.add(dt.getUTCDate());
+    }
+  };
+  if (month1to12 === 1) { holidays.add(1); holidays.add(6); }
+  else if (month1to12 === 5) { holidays.add(1); holidays.add(3); }
+  else if (month1to12 === 8) { holidays.add(15); }
+  else if (month1to12 === 11) { holidays.add(1); holidays.add(11); }
+  else if (month1to12 === 12) { DECEMBER_HOLIDAYS.forEach(d => holidays.add(d)); }
+
+  const easter = getEasterSunday(year);
+  addIfMatch(easter);
+  addIfMatch(new Date(easter.getTime() + 86400000));
+  addIfMatch(new Date(easter.getTime() + 60 * 86400000));
+  return Array.from(holidays).sort((a, b) => a - b);
+}
+
+function isMonthOpenForMentoring(monthKey) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(monthKey || ''));
+  if (!m) return false;
+  const reqTotal = Number(m[1]) * 12 + (Number(m[2]) - 1);
+  const now = getWarsawDateParts();
+  const curTotal = now.year * 12 + (now.month - 1);
+  return reqTotal === curTotal || reqTotal === curTotal + 1;
+}
 
 // Standard Rekomendacji ZBP 2D QR dla polskich aplikacji bankowych
 export function generateZbpBankQrPayload({ nip = '7963033913', accountRaw, amountPln, recipientShort = 'PG Proptech Sp z oo', title }) {
@@ -200,34 +470,54 @@ function html(content, status = 200) {
 }
 
 // --------------------------------------------------------------------------
-// MENTORING SLOTS (GRUDZIEŃ 2026) Z UTRZYMANIEM W KV
+// MENTORING SLOTS (WIELOMIESIĘCZNY) Z UTRZYMANIEM W KV
 // --------------------------------------------------------------------------
-function createInitialDecemberSlots() {
-  const slots = {};
-  const year = 2026;
-  const month = 11;
-  const daysInMonth = 31;
+function hashMonthKey(monthKey) {
+  let h = 2166136261;
+  for (let i = 0; i < monthKey.length; i++) {
+    h ^= monthKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
 
+function createSeededRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createInitialMonthSlots(monthKey) {
+  const [yStr, mStr] = monthKey.split('-');
+  const year = Number(yStr);
+  const month1to12 = Number(mStr);
+  const daysInMonth = new Date(year, month1to12, 0).getDate();
+  const holidays = getPolishHolidaysForMonth(year, month1to12);
+
+  const slots = {};
   const workingDays = [];
   for (let day = 1; day <= daysInMonth; day++) {
-    const d = new Date(year, month, day);
-    const dayOfWeek = d.getDay();
-    const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
-    const isHoliday = DECEMBER_HOLIDAYS.includes(day);
-
-    if (!isWeekend && !isHoliday) {
+    const d = new Date(year, month1to12 - 1, day);
+    const dow = d.getDay();
+    if (dow !== 0 && dow !== 6 && !holidays.includes(day)) {
       workingDays.push(day);
     }
   }
 
+  const allIds = [];
   workingDays.forEach(day => {
+    const dayStr = String(day).padStart(2, '0');
     DAILY_HOURS.forEach(time => {
-      const dayStr = String(day).padStart(2, '0');
-      const id = `2026-12-${dayStr}_${time}`;
+      const id = `${monthKey}-${dayStr}_${time}`;
+      allIds.push(id);
       slots[id] = {
         id,
         day,
-        date: `2026-12-${dayStr}`,
+        date: `${monthKey}-${dayStr}`,
         time,
         status: 'fake_booked',
         bookedBy: null
@@ -235,82 +525,116 @@ function createInitialDecemberSlots() {
     });
   });
 
-  const initialAvailableIds = [
-    '2026-12-01_16:30',
-    '2026-12-02_15:00',
-    '2026-12-03_18:00',
-    '2026-12-04_15:00',
-    '2026-12-07_16:30',
-    '2026-12-08_15:00',
-    '2026-12-09_18:00',
-    '2026-12-10_15:00',
-    '2026-12-11_16:30',
-    '2026-12-14_18:00',
-    '2026-12-15_15:00',
-    '2026-12-16_16:30',
-    '2026-12-17_18:00',
-    '2026-12-18_15:00',
-    '2026-12-21_16:30',
-    '2026-12-22_15:00',
-    '2026-12-23_18:00',
-    '2026-12-28_15:00'
-  ];
-
-  initialAvailableIds.forEach(id => {
-    if (slots[id]) {
-      slots[id].status = 'available';
-    }
-  });
+  const rng = createSeededRng(hashMonthKey(monthKey));
+  const shuffled = [...allIds];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const targetAvailable = Math.max(1, Math.round(allIds.length * 0.35));
+  for (let i = 0; i < targetAvailable && i < shuffled.length; i++) {
+    slots[shuffled[i]].status = 'available';
+  }
 
   return slots;
 }
 
-async function loadDecemberSlots(env) {
+async function loadMonthSlots(env, monthKey) {
   if (!env.RESERVATIONS) {
-    return createInitialDecemberSlots();
+    return createInitialMonthSlots(monthKey);
   }
-  const cached = await env.RESERVATIONS.get('mentoring_slots_2026_12', { type: 'json' });
-  if (cached) return cached;
+  const kvKey = `mentoring_slots_${monthKey.replace('-', '_')}`;
+  const cached = await env.RESERVATIONS.get(kvKey, { type: 'json' });
+  if (cached) {
+    const keys = Object.keys(cached);
+    const hasOldHours = keys.some(k => k.endsWith('_18:00')) && !keys.some(k => k.endsWith('_14:00'));
+    if (!hasOldHours) return cached;
+  }
 
-  const initial = createInitialDecemberSlots();
-  await env.RESERVATIONS.put('mentoring_slots_2026_12', JSON.stringify(initial));
+  const initial = createInitialMonthSlots(monthKey);
+  await env.RESERVATIONS.put(kvKey, JSON.stringify(initial));
   return initial;
 }
 
-async function saveDecemberSlots(env, slots) {
+async function saveMonthSlots(env, monthKey, slots) {
   if (env.RESERVATIONS) {
-    await env.RESERVATIONS.put('mentoring_slots_2026_12', JSON.stringify(slots));
+    const kvKey = `mentoring_slots_${monthKey.replace('-', '_')}`;
+    await env.RESERVATIONS.put(kvKey, JSON.stringify(slots));
   }
 }
 
-async function getPublicDecemberSlots(env) {
-  const slots = await loadDecemberSlots(env);
+async function getPublicMonthSlots(env, monthKey) {
+  const [yStr, mStr] = monthKey.split('-');
+  const year = Number(yStr);
+  const month1to12 = Number(mStr);
+  const holidays = getPolishHolidaysForMonth(year, month1to12);
+  const isOpen = isMonthOpenForMentoring(monthKey);
+
+  if (!isOpen) {
+    return { month: monthKey, isOpen: false, holidays, dailyHours: DAILY_HOURS, slots: {} };
+  }
+
+  const now = getWarsawDateParts();
+  const slots = await loadMonthSlots(env, monthKey);
   const publicList = {};
 
   Object.values(slots).forEach(s => {
+    const isPastOrToday = s.date <= now.dateStr;
+    const isAvail = !isPastOrToday && s.status === 'available';
     publicList[s.id] = {
       id: s.id,
       day: s.day,
       date: s.date,
       time: s.time,
-      isAvailable: s.status === 'available',
-      status: s.status === 'available' ? 'available' : 'booked'
+      isAvailable: isAvail,
+      isPast: isPastOrToday,
+      status: isAvail ? 'available' : 'booked'
     };
   });
 
-  return publicList;
+  return { month: monthKey, isOpen: true, holidays, dailyHours: DAILY_HOURS, slots: publicList };
+}
+
+async function isSlotAvailableForBooking(env, slotId) {
+  const normalizedId = String(slotId || '').replace(/^(\d{4}-\d{2}-\d{2})[-_](\d{2}:\d{2})$/, '$1_$2');
+  const m = /^(\d{4}-\d{2})-\d{2}_\d{2}:\d{2}$/.exec(normalizedId);
+  if (!m) {
+    return { available: false, error: 'Nieprawidłowy identyfikator terminu.' };
+  }
+  const monthKey = m[1];
+  if (!isMonthOpenForMentoring(monthKey)) {
+    return { available: false, error: 'Wybrany miesiąc nie jest otwarty do rezerwacji.' };
+  }
+  const now = getWarsawDateParts();
+  const slots = await loadMonthSlots(env, monthKey);
+  const target = slots[normalizedId];
+  if (!target) {
+    return { available: false, error: 'Nie znaleziono wybranego terminu.' };
+  }
+  if (target.date <= now.dateStr) {
+    return { available: false, error: 'Ten termin już minął lub wymaga minimum 1 dnia wyprzedzenia.' };
+  }
+  if (target.status !== 'available') {
+    return { available: false, error: 'Wybrany termin został już zarezerwowany.' };
+  }
+  return { available: true, monthKey, slotId: normalizedId, slot: target };
 }
 
 async function bookMentoringSlot(env, { slotId, name, email, phone, reservationId }) {
-  const slots = await loadDecemberSlots(env);
   const normalizedId = String(slotId || '').replace(/^(\d{4}-\d{2}-\d{2})[-_](\d{2}:\d{2})$/, '$1_$2');
-  const target = slots[slotId] || slots[normalizedId];
+  const m = /^(\d{4}-\d{2})-\d{2}_\d{2}:\d{2}$/.exec(normalizedId);
+  if (!m) {
+    return { success: false, error: 'Nieprawidłowy identyfikator terminu.' };
+  }
+  const monthKey = m[1];
+  const slots = await loadMonthSlots(env, monthKey);
+  const target = slots[normalizedId];
 
   if (!target) {
     return { success: false, error: 'Nie znaleziono wybranego terminu.' };
   }
 
-  if (target.status !== 'available') {
+  if (target.status === 'real_booked') {
     return { success: false, error: 'Wybrany termin został już zarezerwowany.' };
   }
 
@@ -323,7 +647,10 @@ async function bookMentoringSlot(env, { slotId, name, email, phone, reservationI
     bookedAt: new Date().toISOString()
   };
 
-  const fakeBookedIds = Object.keys(slots).filter(id => slots[id].status === 'fake_booked');
+  const now = getWarsawDateParts();
+  const fakeBookedIds = Object.keys(slots).filter(id =>
+    slots[id].status === 'fake_booked' && slots[id].date > now.dateStr
+  );
   let replenishedSlotId = null;
 
   if (fakeBookedIds.length > 0) {
@@ -332,7 +659,7 @@ async function bookMentoringSlot(env, { slotId, name, email, phone, reservationI
     slots[replenishedSlotId].status = 'available';
   }
 
-  await saveDecemberSlots(env, slots);
+  await saveMonthSlots(env, monthKey, slots);
 
   return {
     success: true,
@@ -526,13 +853,14 @@ export function generateInvoiceHtml(invoice) {
 // --------------------------------------------------------------------------
 // RESEND EMAIL DISPATCH
 // --------------------------------------------------------------------------
-async function sendReservationEmail({ to, name, group, amountPln, invoiceNumber, invoiceId, invoiceHtml, transfer, isZeroPayment, isPaidPaynow, buyer }, env) {
+async function sendReservationEmail({ to, name, group, amountPln, invoiceNumber, invoiceId, invoiceHtml, transfer, isZeroPayment, isPaidPaynow, buyer, consentImmediateExecution, serviceType }, env) {
   const apiKey = (env && env.RESEND_API_KEY) ? env.RESEND_API_KEY : '';
   if (!apiKey) {
     console.warn('[Resend] Brak RESEND_API_KEY w env.');
     return { success: false, error: 'Brak klucza API' };
   }
   const isFinalVat = Boolean(isZeroPayment || isPaidPaynow);
+  const isMentoring = serviceType === 'mentoring' || String(group || '').toLowerCase().includes('mentoring') || String(group || '').toLowerCase().includes('szkolenie i konsultacje');
   const emailHtml = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #0f172a;">
       <h2 style="color: #0f172a; margin-top: 0;">Dziękujemy za rezerwację!</h2>
@@ -554,13 +882,16 @@ async function sendReservationEmail({ to, name, group, amountPln, invoiceNumber,
         </div>
       ` : `
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px; margin: 20px 0;">
-          <h4 style="margin: 0 0 12px; color: #0f172a;">Dane do przelewu (Faktura Proforma: ${invoiceNumber})</h4>
+          <h4 style="margin: 0 0 12px; color: #0f172a;">Dane do przelewu (Faktura Proforma: ${invoiceNumber} • ważna 24h)</h4>
           <table style="width: 100%; font-size: 13px; border-collapse: collapse;">
             <tr><td style="padding: 4px 0; color: #64748b;">Kwota do zapłaty:</td><td style="padding: 4px 0; font-weight: 700; font-size: 16px; color: #0f172a;">${amountPln.toFixed(2)} PLN</td></tr>
             <tr><td style="padding: 4px 0; color: #64748b;">Odbiorca:</td><td style="padding: 4px 0;"><strong>${transfer?.recipient || SELLER_DATA.name}</strong></td></tr>
             <tr><td style="padding: 4px 0; color: #64748b;">Numer rachunku:</td><td style="padding: 4px 0; font-family: monospace; font-size: 13px;"><strong>${transfer?.account || SELLER_DATA.bankAccount}</strong></td></tr>
             <tr><td style="padding: 4px 0; color: #64748b;">Tytuł przelewu:</td><td style="padding: 4px 0;"><strong>${transfer?.title || `Proforma ${invoiceNumber}`}</strong></td></tr>
           </table>
+          <p style="margin: 10px 0 0; font-size: 12px; color: #475569;">
+            Miejsce w grupie lub termin konsultacji zostają zagwarantowane z chwilą zaksięgowania wpłaty na rachunku.
+          </p>
           <div style="margin-top: 14px;">
             <a href="https://lukasz.poruszek.pl/api/invoices/${invoiceId}" style="display: inline-block; background: #0f172a; color: #ffffff; text-decoration: none; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 600;">
               Otwórz i pobierz Fakturę Proforma Online →
@@ -568,6 +899,23 @@ async function sendReservationEmail({ to, name, group, amountPln, invoiceNumber,
           </div>
         </div>
       `}
+
+      ${isMentoring ? `
+        <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 14px 16px; margin: 16px 0; font-size: 13px; color: #0c4a6e;">
+          <strong>Informacje o spotkaniu 1:1 i materiałach:</strong><br>
+          ${isFinalVat
+            ? 'Twój termin został potwierdzony. Bezpośredni link do pokoju wideo oraz szczegóły spotkania otrzymasz w osobnym zaproszeniu kalendarzowym.'
+            : 'Wybrany termin zostanie potwierdzony po zaksięgowaniu wpłaty — otrzymasz wtedy bezpośredni link do pokoju wideo w zaproszeniu kalendarzowym.'}<br><br>
+          Jeśli chcesz, abyśmy przed sesją zapoznali się z dokumentami, prezentacją lub opisem sytuacji, prześlij materiały na adres:
+          <a href="mailto:lukasz.main@gmail.com" style="color: #0284c7; font-weight: 700;">lukasz.main@gmail.com</a>.
+        </div>
+      ` : ''}
+
+      ${consentImmediateExecution ? `
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; margin: 16px 0; font-size: 12px; color: #334155;">
+          <strong>Potwierdzenie zgody (trwały nośnik):</strong> Podczas składania zamówienia wyraziłeś/aś uprzednią zgodę na rozpoczęcie świadczenia usługi oraz dostarczenie treści cyfrowych przed upływem 14-dniowego terminu odstąpienia od umowy oraz przyjąłeś/aś do wiadomości utratę prawa odstąpienia z chwilą pełnego wykonania usługi lub udostępnienia treści cyfrowych (art. 38 ust. 1 pkt 1 i pkt 13 Ustawy o prawach konsumenta).
+        </div>
+      ` : ''}
 
       <p style="font-size: 13px; color: #475569; margin-top: 24px;">
         W załączniku tej wiadomości znajduje się ${isFinalVat ? 'faktura VAT' : 'faktura proforma'} w formacie HTML do pobrania i archiwizacji.
@@ -640,14 +988,52 @@ export default {
       });
     }
 
-    // 2. GET /api/mentoring-slots
-    if (request.method === 'GET' && path === '/api/mentoring-slots') {
-      const publicSlots = await getPublicDecemberSlots(env);
+    // 1b. GET /api/order-status
+    if (request.method === 'GET' && path === '/api/order-status') {
+      const orderId = String(url.searchParams.get('order') || '').trim();
+      if (!orderId) return json({ found: false }, 400);
+      let rec = null;
+      if (env.RESERVATIONS) {
+        rec = await env.RESERVATIONS.get(`paynow_order:${orderId}`, { type: 'json' });
+        if (!rec) {
+          const all = await listAllReservations(env);
+          rec = all.find(r => r.externalId === orderId) || null;
+        }
+      }
+      if (!rec) return json({ found: false });
+      const invId = rec.invoiceId || null;
+      let isProforma = rec.isProforma !== undefined ? Boolean(rec.isProforma) : (rec.paymentStatus !== 'confirmed' && rec.paymentStatus !== 'free_100_percent_discount');
+      if (invId && env.RESERVATIONS) {
+        const inv = await env.RESERVATIONS.get(`invoice:${invId}`, { type: 'json' });
+        if (inv) isProforma = Boolean(inv.isProforma);
+      }
+      return json({
+        found: true,
+        status: rec.paymentStatus || 'pending',
+        amountPln: Number(rec.amountPln ?? rec.finalPricePln ?? 0),
+        type: rec.type || (orderId.startsWith('ment-') ? 'mentoring' : 'workshop'),
+        invoiceNumber: rec.invoiceNumber || null,
+        invoiceUrl: invId ? `/api/invoices/${invId}` : null,
+        isProforma
+      });
+    }
+
+    // 1a. GET /api/workshop-groups
+    if (request.method === 'GET' && path === '/api/workshop-groups') {
+      const groups = toPublicWorkshopGroups(await getWorkshopGroupsStatus(env));
       return json({
         success: true,
-        month: '2026-12',
-        holidays: DECEMBER_HOLIDAYS,
-        slots: publicSlots
+        groups
+      });
+    }
+
+    // 2. GET /api/mentoring-slots
+    if (request.method === 'GET' && path === '/api/mentoring-slots') {
+      const monthParam = url.searchParams.get('month') || getWarsawDateParts().monthKey;
+      const data = await getPublicMonthSlots(env, monthParam);
+      return json({
+        success: true,
+        ...data
       });
     }
 
@@ -712,6 +1098,7 @@ export default {
       try { body = await request.json(); } catch {}
       const rawCode = body.code || body.coupon || '';
       const code = String(rawCode).trim().toUpperCase();
+      const context = body.context ? String(body.context).trim().toLowerCase() : null;
 
       if (!code) {
         return json({ valid: false, message: 'Brak kodu.' });
@@ -720,10 +1107,13 @@ export default {
       const coupons = await getCouponsMap(env);
       const couponObj = coupons[code];
       if (couponObj && couponObj.active !== false) {
+        if (context && !isCouponApplicable(couponObj, context)) {
+          const scopeError = getCouponScopeError(couponObj);
+          return json({ valid: false, error: scopeError, message: scopeError });
+        }
         if (couponObj.maxUses !== null && couponObj.maxUses !== undefined && Number(couponObj.maxUses) > 0) {
           const allRes = await listAllReservations(env);
-          const usedCount = allRes.filter(r => r.coupon === code).length;
-          if (usedCount >= Number(couponObj.maxUses)) {
+          if (isCouponMaxUsesReached(couponObj, code, allRes)) {
             return json({ valid: false, error: 'Limit użyć tego kodu rabatowego został wyczerpany.', message: 'Limit użyć tego kodu rabatowego został wyczerpany.' });
           }
         }
@@ -733,6 +1123,7 @@ export default {
           code,
           discountPercent: discount,
           label: couponObj.label || `-${discount}%`,
+          applicableTo: couponObj.applicableTo || null,
           message: discount === 100 ? 'Kod poprawny! Rabat 100% (bezpłatnie).' : `Kod poprawny! Rabat ${discount}%.`
         });
       } else {
@@ -745,26 +1136,44 @@ export default {
       let payload = {};
       try { payload = await request.json(); } catch { return json({ error: 'Nieprawidłowy JSON' }, 400); }
 
-      const { name, email, phone, group, groupId, coupon, buyerType, invoiceNip, invoiceCompanyName, invoiceStreet, invoicePostalCode, invoiceCity } = payload;
+      const { name, email, phone, group, groupId, coupon, buyerType, invoiceNip, invoiceCompanyName, invoiceStreet, invoicePostalCode, invoiceCity, consentImmediateExecution } = payload;
       if (!email || !name) {
         return json({ error: 'Brak imienia lub adresu e-mail.' }, 400);
       }
 
-      const selectedGroup = group || 'Grupa grudniowa (start 1.12.2026, 19:00)';
+      const resolvedGroupId = resolveWorkshopGroupId({ type: 'workshop', groupId, group });
+      if (!resolvedGroupId || !WORKSHOP_GROUPS_CONFIG[resolvedGroupId]) {
+        return json({ error: 'Wybrano nieprawidłową grupę warsztatową.' }, 400);
+      }
+
+      const allReservations = await listAllReservations(env);
+      const groupsStatus = await getWorkshopGroupsStatus(env, allReservations);
+      const groupStatus = groupsStatus[resolvedGroupId];
+      if (groupStatus && groupStatus.manualClosed) {
+        return json({ error: `Zapisy na grupę „${groupStatus.name}” zostały zamknięte.` }, 400);
+      }
+      if (groupStatus && groupStatus.isFull) {
+        return json({
+          error: `Wszystkie miejsca w grupie „${groupStatus.name}” zostały już zajęte. Wybierz inną grupę.`,
+          groupFull: true
+        }, 409);
+      }
+
+      const selectedGroup = group || groupStatus?.label || 'Grupa styczniowa I (start 12.01.2027, 19:00)';
       let discountPercent = 0;
       const normalizedCoupon = coupon ? String(coupon).trim().toUpperCase() : null;
       const coupons = await getCouponsMap(env);
-      const appliedCouponObj = (normalizedCoupon && coupons[normalizedCoupon] && coupons[normalizedCoupon].active !== false)
+      const appliedCouponObj = (normalizedCoupon && coupons[normalizedCoupon] && coupons[normalizedCoupon].active !== false && isCouponApplicable(coupons[normalizedCoupon], 'workshop'))
         ? coupons[normalizedCoupon]
         : null;
+      if (appliedCouponObj && isCouponMaxUsesReached(appliedCouponObj, normalizedCoupon, allReservations)) {
+        return json({ error: 'Limit użyć tego kodu rabatowego został wyczerpany.' }, 409);
+      }
       if (appliedCouponObj) {
         discountPercent = Number(appliedCouponObj.discountPercent || 0);
       }
 
       const finalPricePln = Math.max(0, Math.round(BASE_WORKSHOP_PRICE * (1 - discountPercent / 100)));
-      const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const invoiceNumber = await getNextInvoiceNumber(env);
-
       const netPrice = Math.round((finalPricePln / 1.23) * 100) / 100;
       const vatPrice = Math.round((finalPricePln - netPrice) * 100) / 100;
 
@@ -782,7 +1191,28 @@ export default {
       const isPaynowActive = Boolean(env.PAYNOW_API_KEY && env.PAYNOW_SIGNATURE_KEY && env.PAYMENT_MODE !== 'bank_transfer');
       const isZeroPayment = finalPricePln === 0;
       const externalId = `ws-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const reservationKey = `reservation:ws:${Date.now()}`;
+      const reservationKey = `reservation:ws:${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+
+      let paynowData = null;
+      if (!isZeroPayment && isPaynowActive) {
+        const origin = request.headers.get('origin') || 'https://lukasz.poruszek.pl';
+        const paynowRes = await createPaynowPayment(env, {
+          amountPln: finalPricePln,
+          externalId,
+          description: `Warsztaty AI - ${selectedGroup}`,
+          buyer: { name, email, phone },
+          continueUrl: `${origin}/?payment=success&order=${externalId}`
+        });
+        if (!paynowRes.ok || !paynowRes.data || !paynowRes.data.redirectUrl) {
+          return json({
+            error: 'Błąd bramki Paynow: ' + (paynowRes.data?.errors?.[0]?.message || paynowRes.data?.message || `HTTP ${paynowRes.status}`)
+          }, 502);
+        }
+        paynowData = paynowRes.data;
+      }
+
+      const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const invoiceNumber = await getNextInvoiceNumber(env);
 
       const invoiceData = {
         invoiceId,
@@ -794,7 +1224,7 @@ export default {
         isProforma: isZeroPayment ? false : true,
         items: [
           {
-            name: `Warsztaty AI – ${selectedGroup}`,
+            name: `Usługa szkoleniowa: Warsztaty praktyczne AI – ${selectedGroup}`,
             quantity: 1,
             unit: 'usł.',
             unitPriceNet: netPrice,
@@ -816,7 +1246,7 @@ export default {
         type: 'workshop',
         event: 'Warsztaty AI',
         group: selectedGroup,
-        groupId: groupId || 'december',
+        groupId: resolvedGroupId,
         name,
         email,
         phone: phone || '',
@@ -829,6 +1259,9 @@ export default {
         externalId,
         paymentMode: isZeroPayment ? 'free' : (isPaynowActive ? 'paynow' : 'bank_transfer'),
         paymentStatus: isZeroPayment ? 'free_100_percent_discount' : (isPaynowActive ? 'pending_paynow' : 'pending_bank_transfer'),
+        paymentId: paynowData?.paymentId || undefined,
+        consentImmediateExecution: Boolean(consentImmediateExecution),
+        buyer,
         invoiceNumber,
         invoiceId,
         createdAt: new Date().toISOString()
@@ -840,28 +1273,21 @@ export default {
       }
 
       if (isZeroPayment) {
-        try {
-          const workshopDate = (groupId === 'january') ? '2027-01-05T18:00:00.000Z' : '2026-12-01T18:00:00.000Z';
-          await fetch('https://api.cal.com/v2/bookings', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${CAL_API_KEY}`,
-              'Content-Type': 'application/json',
-              'cal-api-version': '2024-08-13'
-            },
-            body: JSON.stringify({
-              eventTypeId: WORKSHOP_EVENT_TYPE_ID,
-              start: workshopDate,
-              attendee: { name, email, timeZone: 'Europe/Warsaw', phoneNumber: phone || undefined },
-              metadata: {
-                source: 'lukasz.poruszek.pl',
-                note: `Warsztaty AI (${selectedGroup}) - Rabat 100% (Kod: ${normalizedCoupon}) | Faktura: ${invoiceNumber}`
-              }
-            })
-          });
-        } catch (e) {}
+        const workshopDate = WORKSHOP_GROUPS_CONFIG[resolvedGroupId]?.startDateIso || WORKSHOP_GROUPS_CONFIG.january.startDateIso;
+        const calOk = await createCalBookingSafe({
+          eventTypeId: WORKSHOP_EVENT_TYPE_ID,
+          startIso: workshopDate,
+          name,
+          email,
+          phone: phone || '',
+          note: `Warsztaty AI (${selectedGroup}) - Rabat 100% (Kod: ${normalizedCoupon}) | Faktura: ${invoiceNumber}`
+        });
+        if (calOk && env.RESERVATIONS) {
+          reservationRecord.calSynced = true;
+          await env.RESERVATIONS.put(reservationKey, JSON.stringify(reservationRecord));
+        }
 
-        sendReservationEmail({
+        await sendReservationEmail({
           to: email,
           name,
           group: `Warsztaty AI (${selectedGroup})`,
@@ -870,7 +1296,9 @@ export default {
           invoiceId,
           invoiceHtml,
           isZeroPayment: true,
-          buyer
+          buyer,
+          consentImmediateExecution: Boolean(consentImmediateExecution),
+          serviceType: 'workshop'
         }, env);
 
         return json({
@@ -883,47 +1311,33 @@ export default {
         });
       }
 
-      if (isPaynowActive) {
-        const origin = request.headers.get('origin') || 'https://lukasz.poruszek.pl';
-        const paynowRes = await createPaynowPayment(env, {
-          amountPln: finalPricePln,
-          externalId,
-          description: `Warsztaty AI - ${selectedGroup}`,
-          buyer: { name, email, phone },
-          continueUrl: `${origin}/?payment=success&order=${externalId}`
-        });
-
-        if (paynowRes.ok && paynowRes.data && paynowRes.data.redirectUrl) {
-          if (env.RESERVATIONS) {
-            await env.RESERVATIONS.put(`paynow_order:${externalId}`, JSON.stringify({
-              reservationKey,
-              invoiceId,
-              invoiceNumber,
-              type: 'workshop',
-              group: selectedGroup,
-              groupId: groupId || 'december',
-              name,
-              email,
-              phone: phone || '',
-              amountPln: finalPricePln,
-              paymentId: paynowRes.data.paymentId,
-              paymentStatus: 'pending_paynow',
-              buyer
-            }));
-          }
-          return json({
-            success: true,
-            paymentMode: 'paynow',
-            redirectUrl: paynowRes.data.redirectUrl,
-            paymentId: paynowRes.data.paymentId,
-            externalId,
-            amountPln: finalPricePln
-          });
-        } else {
-          return json({
-            error: 'Błąd bramki Paynow: ' + (paynowRes.data?.errors?.[0]?.message || paynowRes.data?.message || `HTTP ${paynowRes.status}`)
-          }, 502);
+      if (paynowData) {
+        if (env.RESERVATIONS) {
+          await env.RESERVATIONS.put(`paynow_order:${externalId}`, JSON.stringify({
+            reservationKey,
+            invoiceId,
+            invoiceNumber,
+            type: 'workshop',
+            group: selectedGroup,
+            groupId: resolvedGroupId,
+            name,
+            email,
+            phone: phone || '',
+            amountPln: finalPricePln,
+            paymentId: paynowData.paymentId,
+            paymentStatus: 'pending_paynow',
+            buyer,
+            consentImmediateExecution: Boolean(consentImmediateExecution)
+          }));
         }
+        return json({
+          success: true,
+          paymentMode: 'paynow',
+          redirectUrl: paynowData.redirectUrl,
+          paymentId: paynowData.paymentId,
+          externalId,
+          amountPln: finalPricePln
+        });
       }
 
       const rawAccount = SELLER_DATA.rawAccount;
@@ -939,8 +1353,7 @@ export default {
         title: transferTitle
       });
 
-      // Wysyłka Resend w tle
-      sendReservationEmail({
+      await sendReservationEmail({
         to: email,
         name,
         group: `Warsztaty AI (${selectedGroup})`,
@@ -954,7 +1367,9 @@ export default {
           title: transferTitle
         },
         isZeroPayment: false,
-        buyer
+        buyer,
+        consentImmediateExecution: Boolean(consentImmediateExecution),
+        serviceType: 'workshop'
       }, env);
 
       return json({
@@ -988,38 +1403,35 @@ export default {
       let payload = {};
       try { payload = await request.json(); } catch { return json({ error: 'Nieprawidłowy JSON' }, 400); }
 
-      const { name, email, phone, slotId, type, date, time, coupon, buyerType, invoiceNip, invoiceCompanyName, invoiceStreet, invoicePostalCode, invoiceCity } = payload;
+      const { name, email, phone, slotId, type, mentoringType, date, time, coupon, buyerType, invoiceNip, invoiceCompanyName, invoiceStreet, invoicePostalCode, invoiceCity, consentImmediateExecution } = payload;
+      const resolvedType = type || mentoringType || 'Mentoring 1:1';
       if (!email || !name || !slotId) {
         return json({ error: 'Brak wymaganych danych rezerwacji (imię, e-mail, termin).' }, 400);
+      }
+
+      // Sprawdź dostępność terminu (bez blokowania przed opłaceniem!)
+      const availCheck = await isSlotAvailableForBooking(env, slotId);
+      if (!availCheck.available) {
+        return json({ error: availCheck.error || 'Termin nie jest już dostępny.' }, 409);
       }
 
       let discountPercent = 0;
       const normalizedCoupon = coupon ? String(coupon).trim().toUpperCase() : null;
       const coupons = await getCouponsMap(env);
-      const appliedCouponObj = (normalizedCoupon && coupons[normalizedCoupon] && coupons[normalizedCoupon].active !== false)
+      const appliedCouponObj = (normalizedCoupon && coupons[normalizedCoupon] && coupons[normalizedCoupon].active !== false && isCouponApplicable(coupons[normalizedCoupon], 'mentoring'))
         ? coupons[normalizedCoupon]
         : null;
+      if (appliedCouponObj && appliedCouponObj.maxUses !== null && appliedCouponObj.maxUses !== undefined && Number(appliedCouponObj.maxUses) > 0) {
+        const allRes = await listAllReservations(env);
+        if (isCouponMaxUsesReached(appliedCouponObj, normalizedCoupon, allRes)) {
+          return json({ error: 'Limit użyć tego kodu rabatowego został wyczerpany.' }, 409);
+        }
+      }
       if (appliedCouponObj) {
         discountPercent = Number(appliedCouponObj.discountPercent || 0);
       }
 
       const finalPricePln = Math.max(0, Math.round(BASE_MENTORING_PRICE * (1 - discountPercent / 100)));
-      const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const invoiceNumber = await getNextInvoiceNumber(env);
-
-      // Book slot w KV
-      const bookRes = await bookMentoringSlot(env, {
-        slotId,
-        name,
-        email,
-        phone: phone || '',
-        reservationId: invoiceNumber
-      });
-
-      if (!bookRes.success) {
-        return json({ error: bookRes.error || 'Termin nie jest już dostępny.' }, 409);
-      }
-
       const netPrice = Math.round((finalPricePln / 1.23) * 100) / 100;
       const vatPrice = Math.round((finalPricePln - netPrice) * 100) / 100;
 
@@ -1037,7 +1449,48 @@ export default {
       const isPaynowActive = Boolean(env.PAYNOW_API_KEY && env.PAYNOW_SIGNATURE_KEY && env.PAYMENT_MODE !== 'bank_transfer');
       const isZeroPayment = finalPricePln === 0;
       const externalId = `ment-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const reservationKey = `reservation:mentoring:${Date.now()}`;
+      const reservationKey = `reservation:mentoring:${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+
+      const resolvedDate = availCheck.slot.date || date || '';
+      const resolvedTime = availCheck.slot.time || time || '';
+      const invoiceItemName = `Indywidualne szkolenie i konsultacje (90 min, ${resolvedDate}, ${resolvedTime})`;
+      const mentoringDesc = `${resolvedType} (${resolvedDate}, godz. ${resolvedTime})`;
+
+      let paynowData = null;
+      if (!isZeroPayment && isPaynowActive) {
+        const origin = request.headers.get('origin') || 'https://lukasz.poruszek.pl';
+        const paynowRes = await createPaynowPayment(env, {
+          amountPln: finalPricePln,
+          externalId,
+          description: invoiceItemName,
+          buyer: { name, email, phone },
+          continueUrl: `${origin}/?payment=success&order=${externalId}`
+        });
+        if (!paynowRes.ok || !paynowRes.data || !paynowRes.data.redirectUrl) {
+          return json({
+            error: 'Błąd bramki Paynow: ' + (paynowRes.data?.errors?.[0]?.message || paynowRes.data?.message || `HTTP ${paynowRes.status}`)
+          }, 502);
+        }
+        paynowData = paynowRes.data;
+      }
+
+      const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const invoiceNumber = await getNextInvoiceNumber(env);
+
+      let replenishedSlotId = null;
+      if (isZeroPayment) {
+        const bookRes = await bookMentoringSlot(env, {
+          slotId: availCheck.slotId,
+          name,
+          email,
+          phone: phone || '',
+          reservationId: invoiceNumber
+        });
+        if (!bookRes.success) {
+          return json({ error: bookRes.error || 'Termin nie jest już dostępny.' }, 409);
+        }
+        replenishedSlotId = bookRes.replenishedSlotId;
+      }
 
       const invoiceData = {
         invoiceId,
@@ -1049,7 +1502,7 @@ export default {
         isProforma: isZeroPayment ? false : true,
         items: [
           {
-            name: `${type || 'Mentoring 1:1'} (${date || ''}, ${time || ''})`,
+            name: invoiceItemName,
             quantity: 1,
             unit: 'usł.',
             unitPriceNet: netPrice,
@@ -1067,13 +1520,13 @@ export default {
       };
 
       const invoiceHtml = generateInvoiceHtml(invoiceData);
-      const mentoringDesc = `${type || 'Mentoring 1:1'} – ${date || ''}, godz. ${time || ''}`;
       const reservationRecord = {
         type: 'mentoring',
-        event: type || 'Mentoring 1:1',
-        slotId,
-        date,
-        time,
+        event: resolvedType,
+        slotId: availCheck.slotId,
+        date: resolvedDate,
+        time: resolvedTime,
+        group: mentoringDesc,
         name,
         email,
         phone: phone || '',
@@ -1086,6 +1539,9 @@ export default {
         externalId,
         paymentMode: isZeroPayment ? 'free' : (isPaynowActive ? 'paynow' : 'bank_transfer'),
         paymentStatus: isZeroPayment ? 'free_100_percent_discount' : (isPaynowActive ? 'pending_paynow' : 'pending_bank_transfer'),
+        paymentId: paynowData?.paymentId || undefined,
+        consentImmediateExecution: Boolean(consentImmediateExecution),
+        buyer,
         invoiceNumber,
         invoiceId,
         createdAt: new Date().toISOString()
@@ -1097,30 +1553,23 @@ export default {
       }
 
       if (isZeroPayment) {
-        try {
-          if (date && time) {
-            const startIso = new Date(`${date}T${time}:00+01:00`).toISOString();
-            await fetch('https://api.cal.com/v2/bookings', {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${CAL_API_KEY}`,
-                'Content-Type': 'application/json',
-                'cal-api-version': '2024-08-13'
-              },
-              body: JSON.stringify({
-                eventTypeId: WORKSHOP_EVENT_TYPE_ID,
-                start: startIso,
-                attendee: { name, email, timeZone: 'Europe/Warsaw', phoneNumber: phone || undefined },
-                metadata: {
-                  source: 'lukasz.poruszek.pl',
-                  note: `${mentoringDesc} - Rabat 100% (Kod: ${normalizedCoupon}) | Faktura: ${invoiceNumber}`
-                }
-              })
-            });
+        if (resolvedDate && resolvedTime) {
+          const startIso = new Date(`${resolvedDate}T${resolvedTime}:00+01:00`).toISOString();
+          const calOk = await createCalBookingSafe({
+            eventTypeId: Number(env.CAL_MENTORING_EVENT_TYPE_ID || WORKSHOP_EVENT_TYPE_ID),
+            startIso,
+            name,
+            email,
+            phone: phone || '',
+            note: `${mentoringDesc} - Rabat 100% (Kod: ${normalizedCoupon}) | Faktura: ${invoiceNumber}`
+          });
+          if (calOk && env.RESERVATIONS) {
+            reservationRecord.calSynced = true;
+            await env.RESERVATIONS.put(reservationKey, JSON.stringify(reservationRecord));
           }
-        } catch (e) {}
+        }
 
-        sendReservationEmail({
+        await sendReservationEmail({
           to: email,
           name,
           group: mentoringDesc,
@@ -1129,64 +1578,52 @@ export default {
           invoiceId,
           invoiceHtml,
           isZeroPayment: true,
-          buyer
+          buyer,
+          consentImmediateExecution: Boolean(consentImmediateExecution),
+          serviceType: 'mentoring'
         }, env);
 
         return json({
           success: true,
           isZeroPayment: true,
           amountPln: 0,
-          replenishedSlotId: bookRes.replenishedSlotId,
+          replenishedSlotId,
           invoiceNumber,
           invoiceUrl: `/api/invoices/${invoiceId}`,
           invoice: { invoiceId, invoiceNumber, downloadUrl: `/api/invoices/${invoiceId}` }
         });
       }
 
-      if (isPaynowActive) {
-        const origin = request.headers.get('origin') || 'https://lukasz.poruszek.pl';
-        const paynowRes = await createPaynowPayment(env, {
-          amountPln: finalPricePln,
-          externalId,
-          description: mentoringDesc,
-          buyer: { name, email, phone },
-          continueUrl: `${origin}/?payment=success&order=${externalId}`
-        });
-
-        if (paynowRes.ok && paynowRes.data && paynowRes.data.redirectUrl) {
-          if (env.RESERVATIONS) {
-            await env.RESERVATIONS.put(`paynow_order:${externalId}`, JSON.stringify({
-              reservationKey,
-              invoiceId,
-              invoiceNumber,
-              type: 'mentoring',
-              event: type || 'Mentoring 1:1',
-              date,
-              time,
-              group: mentoringDesc,
-              name,
-              email,
-              phone: phone || '',
-              amountPln: finalPricePln,
-              paymentId: paynowRes.data.paymentId,
-              paymentStatus: 'pending_paynow',
-              buyer
-            }));
-          }
-          return json({
-            success: true,
-            paymentMode: 'paynow',
-            redirectUrl: paynowRes.data.redirectUrl,
-            paymentId: paynowRes.data.paymentId,
-            externalId,
+      if (paynowData) {
+        if (env.RESERVATIONS) {
+          await env.RESERVATIONS.put(`paynow_order:${externalId}`, JSON.stringify({
+            reservationKey,
+            invoiceId,
+            invoiceNumber,
+            type: 'mentoring',
+            event: resolvedType,
+            slotId: availCheck.slotId,
+            date: resolvedDate,
+            time: resolvedTime,
+            group: mentoringDesc,
+            name,
+            email,
+            phone: phone || '',
             amountPln: finalPricePln,
-            replenishedSlotId: bookRes.replenishedSlotId
-          });
-        } else {
-          return json({
-            error: 'Błąd bramki Paynow: ' + (paynowRes.data?.errors?.[0]?.message || paynowRes.data?.message || `HTTP ${paynowRes.status}`)
-          }, 502);
+            paymentId: paynowData.paymentId,
+            paymentStatus: 'pending_paynow',
+            buyer,
+            consentImmediateExecution: Boolean(consentImmediateExecution)
+          }));
         }
+        return json({
+          success: true,
+          paymentMode: 'paynow',
+          redirectUrl: paynowData.redirectUrl,
+          paymentId: paynowData.paymentId,
+          externalId,
+          amountPln: finalPricePln
+        });
       }
 
       const rawAccount = SELLER_DATA.rawAccount;
@@ -1202,7 +1639,7 @@ export default {
         title: transferTitle
       });
 
-      sendReservationEmail({
+      await sendReservationEmail({
         to: email,
         name,
         group: mentoringDesc,
@@ -1216,14 +1653,15 @@ export default {
           title: transferTitle
         },
         isZeroPayment: false,
-        buyer
+        buyer,
+        consentImmediateExecution: Boolean(consentImmediateExecution),
+        serviceType: 'mentoring'
       }, env);
 
       return json({
         success: true,
         paymentMode: 'bank_transfer',
         amountPln: finalPricePln,
-        replenishedSlotId: bookRes.replenishedSlotId,
         invoiceNumber,
         invoiceUrl: `/api/invoices/${invoiceId}`,
         invoice: {
@@ -1295,39 +1733,44 @@ export default {
           }
         }
 
+        // Jeśli to mentoring — blokujemy slot dopiero po potwierdzeniu płatności
+        if (order.type === 'mentoring' && order.slotId) {
+          await bookMentoringSlot(env, {
+            slotId: order.slotId,
+            name: order.name,
+            email: order.email,
+            phone: order.phone || '',
+            reservationId: order.invoiceNumber || order.paymentId || externalId
+          });
+        }
+
         // Cal.com booking
-        try {
-          let startIso = null;
-          if (order.type === 'workshop') {
-            startIso = (order.groupId === 'january') ? '2027-01-05T18:00:00.000Z' : '2026-12-01T18:00:00.000Z';
-          } else if (order.date && order.time) {
-            startIso = new Date(`${order.date}T${order.time}:00+01:00`).toISOString();
+        let startIso = null;
+        if (order.type === 'workshop') {
+          startIso = WORKSHOP_GROUPS_CONFIG[order.groupId]?.startDateIso || WORKSHOP_GROUPS_CONFIG.january.startDateIso;
+        } else if (order.date && order.time) {
+          startIso = new Date(`${order.date}T${order.time}:00+01:00`).toISOString();
+        }
+        if (startIso) {
+          const eventTypeId = order.type === 'mentoring'
+            ? Number(env.CAL_MENTORING_EVENT_TYPE_ID || WORKSHOP_EVENT_TYPE_ID)
+            : WORKSHOP_EVENT_TYPE_ID;
+          const calOk = await createCalBookingSafe({
+            eventTypeId,
+            startIso,
+            name: order.name,
+            email: order.email,
+            phone: order.phone || '',
+            note: `${order.group || order.event} | Opłacono Paynow (${order.paymentId}) | Faktura: ${order.invoiceNumber}`
+          });
+          if (calOk && order.reservationKey) {
+            const resRec = await env.RESERVATIONS.get(order.reservationKey, { type: 'json' });
+            if (resRec) {
+              resRec.calSynced = true;
+              await env.RESERVATIONS.put(order.reservationKey, JSON.stringify(resRec));
+            }
           }
-          if (startIso) {
-            await fetch('https://api.cal.com/v2/bookings', {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${CAL_API_KEY}`,
-                'Content-Type': 'application/json',
-                'cal-api-version': '2024-08-13'
-              },
-              body: JSON.stringify({
-                eventTypeId: WORKSHOP_EVENT_TYPE_ID,
-                start: startIso,
-                attendee: {
-                  name: order.name,
-                  email: order.email,
-                  timeZone: 'Europe/Warsaw',
-                  phoneNumber: order.phone || undefined
-                },
-                metadata: {
-                  source: 'lukasz.poruszek.pl',
-                  note: `${order.group || order.event} | Opłacono Paynow (${order.paymentId}) | Faktura: ${order.invoiceNumber}`
-                }
-              })
-            });
-          }
-        } catch (e) {}
+        }
 
         // E-mail z finalną fakturą VAT
         await sendReservationEmail({
@@ -1340,7 +1783,9 @@ export default {
           invoiceHtml,
           isPaidPaynow: true,
           isZeroPayment: false,
-          buyer: order.buyer
+          buyer: order.buyer,
+          consentImmediateExecution: Boolean(order.consentImmediateExecution),
+          serviceType: order.type === 'mentoring' ? 'mentoring' : 'workshop'
         }, env);
       } else if ((status === 'REJECTED' || status === 'EXPIRED' || status === 'ABANDONED') && order.paymentStatus !== 'confirmed') {
         order.paymentStatus = String(status).toLowerCase();
@@ -1505,13 +1950,16 @@ export default {
       if (request.method === 'POST' && path === '/api/admin/coupons') {
         let body = {};
         try { body = await request.json(); } catch { return json({ error: 'Nieprawidłowy JSON' }, 400); }
-        const code = String(body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        const code = String(body.code || '').trim().toUpperCase().replace(/[^A-ZĄĆĘŁŃÓŚŹŻ0-9_-]/g, '');
         const discountPercent = Number(body.discountPercent);
         if (!code || isNaN(discountPercent) || discountPercent < 1 || discountPercent > 100) {
-          return json({ error: 'Podaj poprawny kod (A-Z, 0-9, -, _) oraz rabat od 1 do 100%.' }, 400);
+          return json({ error: 'Podaj poprawny kod (litery, cyfry, -, _) oraz rabat od 1 do 100%.' }, 400);
         }
         const coupons = await getCouponsMap(env);
         const existing = coupons[code];
+        const applicableTo = Array.isArray(body.applicableTo)
+          ? body.applicableTo.map(s => String(s).trim().toLowerCase()).filter(Boolean)
+          : (body.applicableTo === null ? null : (existing?.applicableTo || null));
         coupons[code] = {
           code,
           discountPercent,
@@ -1519,6 +1967,7 @@ export default {
           affiliateName: String(body.affiliateName || '').trim(),
           active: body.active !== undefined ? Boolean(body.active) : true,
           maxUses: (body.maxUses !== null && body.maxUses !== undefined && body.maxUses !== '') ? Number(body.maxUses) : null,
+          ...(applicableTo && applicableTo.length > 0 ? { applicableTo } : {}),
           createdAt: existing?.createdAt || new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };
@@ -1540,6 +1989,128 @@ export default {
       if (request.method === 'GET' && path === '/api/admin/reservations') {
         const reservations = await listAllReservations(env);
         return json({ success: true, reservations });
+      }
+
+      if (request.method === 'GET' && path === '/api/admin/workshop-groups') {
+        const groups = await getWorkshopGroupsStatus(env);
+        return json({ success: true, maxSeats: WORKSHOP_MAX_SEATS, groups });
+      }
+
+      if (request.method === 'POST' && path === '/api/admin/reservations/status') {
+        let body = {};
+        try { body = await request.json(); } catch { return json({ error: 'Nieprawidłowy JSON' }, 400); }
+        const { id, externalId, invoiceId, paymentStatus } = body;
+        const allowed = ['confirmed', 'pending_bank_transfer', 'pending_paynow', 'cancelled'];
+        if (!allowed.includes(paymentStatus)) {
+          return json({ error: 'Nieprawidłowy status płatności.' }, 400);
+        }
+        if (!env.RESERVATIONS) {
+          return json({ error: 'Brak magazynu KV.' }, 500);
+        }
+
+        const all = await listAllReservations(env);
+        const match = all.find(r =>
+          (id && r.id === id) ||
+          (externalId && r.externalId === externalId) ||
+          (invoiceId && r.invoiceId === invoiceId)
+        );
+        if (!match || !match.id) {
+          return json({ error: 'Nie znaleziono rezerwacji.' }, 404);
+        }
+
+        const stored = await env.RESERVATIONS.get(match.id, { type: 'json' });
+        if (!stored) {
+          return json({ error: 'Nie znaleziono rekordu w KV.' }, 404);
+        }
+
+        const wasPaid = stored.paymentStatus === 'confirmed' || stored.paymentStatus === 'paid' || stored.paymentStatus === 'free_100_percent_discount';
+        stored.paymentStatus = paymentStatus;
+        if (paymentStatus === 'confirmed') {
+          stored.paidAt = stored.paidAt || new Date().toISOString();
+          let invoiceHtml = '';
+          let buyer = stored.buyer || { name: stored.name, email: stored.email };
+          if (stored.invoiceId) {
+            const inv = await env.RESERVATIONS.get(`invoice:${stored.invoiceId}`, { type: 'json' });
+            if (inv) {
+              inv.isProforma = false;
+              inv.paymentMethod = stored.paymentMode === 'paynow' ? 'Paynow (opłacono)' : 'Przelew bankowy (opłacono)';
+              await env.RESERVATIONS.put(`invoice:${stored.invoiceId}`, JSON.stringify(inv));
+              invoiceHtml = generateInvoiceHtml(inv);
+              if (inv.buyer) buyer = inv.buyer;
+            }
+          }
+          if (stored.externalId) {
+            const order = await env.RESERVATIONS.get(`paynow_order:${stored.externalId}`, { type: 'json' });
+            if (order) {
+              order.paymentStatus = 'confirmed';
+              order.paidAt = stored.paidAt;
+              await env.RESERVATIONS.put(`paynow_order:${stored.externalId}`, JSON.stringify(order));
+            }
+          }
+          if (stored.slotId) {
+            await bookMentoringSlot(env, {
+              slotId: stored.slotId,
+              name: stored.name,
+              email: stored.email,
+              phone: stored.phone || '',
+              reservationId: stored.invoiceNumber || stored.externalId || match.id
+            });
+          }
+
+          if (!wasPaid) {
+            if (!stored.calSynced) {
+              const isMentoring = stored.type === 'mentoring';
+              let startIso = null;
+              if (isMentoring && stored.date && stored.time) {
+                startIso = new Date(`${stored.date}T${stored.time}:00+01:00`).toISOString();
+              } else {
+                const gid = resolveWorkshopGroupId(stored);
+                startIso = (gid && WORKSHOP_GROUPS_CONFIG[gid]?.startDateIso) || WORKSHOP_GROUPS_CONFIG.january.startDateIso;
+              }
+              const eventTypeId = isMentoring
+                ? Number(env.CAL_MENTORING_EVENT_TYPE_ID || WORKSHOP_EVENT_TYPE_ID)
+                : WORKSHOP_EVENT_TYPE_ID;
+              const calOk = await createCalBookingSafe({
+                eventTypeId,
+                startIso,
+                name: stored.name,
+                email: stored.email,
+                phone: stored.phone || '',
+                note: `${stored.group || stored.event} | Opłacono (potwierdzone) | Faktura: ${stored.invoiceNumber || ''}`
+              });
+              if (calOk) stored.calSynced = true;
+            }
+
+            await sendReservationEmail({
+              to: stored.email,
+              name: stored.name,
+              group: stored.type === 'workshop' ? `Warsztaty AI (${stored.group})` : (stored.group || stored.event || 'Konsultacja 1:1'),
+              amountPln: Number(stored.finalPricePln ?? stored.amountPln ?? 0),
+              invoiceNumber: stored.invoiceNumber || 'Faktura VAT',
+              invoiceId: stored.invoiceId || '',
+              invoiceHtml,
+              isPaidPaynow: true,
+              isZeroPayment: false,
+              buyer,
+              consentImmediateExecution: Boolean(stored.consentImmediateExecution),
+              serviceType: stored.type === 'mentoring' ? 'mentoring' : 'workshop'
+            }, env);
+          }
+        } else {
+          delete stored.paidAt;
+        }
+        stored.updatedAt = new Date().toISOString();
+        await env.RESERVATIONS.put(match.id, JSON.stringify(stored));
+
+        const updatedAll = all.map(r => (r.id === match.id ? { ...stored, id: match.id } : r));
+        const groups = await getWorkshopGroupsStatus(env, updatedAll);
+        const gid = resolveWorkshopGroupId(stored);
+        return json({
+          success: true,
+          reservation: { ...stored, id: match.id },
+          group: gid ? groups[gid] : null,
+          groups
+        });
       }
 
       return json({ error: 'Not found' }, 404);

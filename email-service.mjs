@@ -53,7 +53,9 @@ export async function sendReservationEmail({
   invoiceHtml,
   transfer = null,
   isZeroPayment = false,
-  buyer = null
+  isPaidPaynow = false,
+  buyer = null,
+  serviceType = 'workshop'
 }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -66,10 +68,17 @@ export async function sendReservationEmail({
   const baseUrl = process.env.BASE_URL || 'https://lukasz.poruszek.pl';
   const invoiceOnlineUrl = `${baseUrl}/api/invoices/${invoiceId}`;
 
-  const cleanInvName = String(invoiceNumber || 'Proforma').replace(/[\/\\]/g, '_');
+  const isMentoring = serviceType === 'mentoring';
+  const isFinalVat = Boolean(isZeroPayment || isPaidPaynow || !transfer);
+  const serviceTitle = isMentoring ? 'Konsultacja 1:1 • Szkolenie indywidualne' : 'Warsztaty Praktycznego AI';
+  const serviceShort = isMentoring ? 'Konsultacji 1:1' : 'Warsztatów AI';
+  const cleanInvName = String(invoiceNumber || 'Dokument').replace(/[\/\\]/g, '_');
+  const filePrefix = isFinalVat ? 'Faktura_VAT' : 'Faktura_Proforma';
   const subject = isZeroPayment
-    ? `Potwierdzenie bezpłatnej rezerwacji: Warsztaty AI (${invoiceNumber})`
-    : `Potwierdzenie rezerwacji Warsztatów AI – Faktura Proforma ${invoiceNumber}`;
+    ? `Potwierdzenie bezpłatnej rezerwacji: ${isMentoring ? 'Konsultacja 1:1' : 'Warsztaty AI'} (${invoiceNumber})`
+    : isPaidPaynow
+      ? `Potwierdzenie opłacenia ${serviceShort} – Faktura VAT ${invoiceNumber}`
+      : `Potwierdzenie rezerwacji ${serviceShort} – Faktura Proforma ${invoiceNumber}`;
 
   // Przygotowanie załącznika PDF lub HTML
   const attachments = [];
@@ -77,13 +86,13 @@ export async function sendReservationEmail({
     const pdfBuf = await convertHtmlToPdfBuffer(invoiceHtml);
     if (pdfBuf) {
       attachments.push({
-        filename: `Faktura_Proforma_${cleanInvName}.pdf`,
+        filename: `${filePrefix}_${cleanInvName}.pdf`,
         content: pdfBuf.toString('base64')
       });
       console.log(`[EmailService] Przygotowano załącznik PDF (${Math.round(pdfBuf.length / 1024)} KB) dla ${invoiceNumber}`);
     } else {
       attachments.push({
-        filename: `Faktura_Proforma_${cleanInvName}.html`,
+        filename: `${filePrefix}_${cleanInvName}.html`,
         content: Buffer.from(invoiceHtml, 'utf8').toString('base64')
       });
       console.log(`[EmailService] Przygotowano załącznik HTML dla ${invoiceNumber}`);
@@ -122,21 +131,26 @@ export async function sendReservationEmail({
 <body>
   <div class="email-container">
     <div class="email-header">
-      <h1>Warsztaty Praktycznego AI</h1>
-      <p>Potwierdzenie rezerwacji miejsca • ${escapeHtml(group)}</p>
+      <h1>${serviceTitle}</h1>
+      <p>Potwierdzenie rezerwacji • ${escapeHtml(group)}</p>
     </div>
 
     <div class="email-body">
       <div class="greeting">Dzień dobry ${escapeHtml(name)},</div>
 
       <div class="intro-text">
-        Dziękuję za zgłoszenie na warsztaty. Twoja wstępna rezerwacja została zarejestrowana pod numerem <strong>${escapeHtml(invoiceNumber)}</strong>. 
-        Poniżej znajdziesz podsumowanie rezerwacji oraz dane niezbędne do realizacji płatności.
+        ${isMentoring
+          ? `Dziękuję za zgłoszenie na indywidualną sesję 1:1. Twoja rezerwacja została zarejestrowana pod numerem <strong>${escapeHtml(invoiceNumber)}</strong>.`
+          : isFinalVat
+            ? `Dziękuję za udział w warsztatach. Twoje miejsce zostało potwierdzone (dokument nr <strong>${escapeHtml(invoiceNumber)}</strong>).`
+            : `Dziękuję za zgłoszenie na warsztaty. Twoja wstępna rezerwacja została zarejestrowana pod numerem <strong>${escapeHtml(invoiceNumber)}</strong>.`
+        }
+        ${isFinalVat ? '' : ' Poniżej znajdziesz podsumowanie zgłoszenia oraz dane niezbędne do realizacji płatności.'}
       </div>
 
       <table class="details-table">
         <tr>
-          <td class="td-label">Wybrany cykl:</td>
+          <td class="td-label">${isMentoring ? 'Wybrany termin:' : 'Wybrany cykl:'}</td>
           <td class="td-val">${escapeHtml(group)}</td>
         </tr>
         <tr>
@@ -155,9 +169,9 @@ export async function sendReservationEmail({
         </tr>
       </table>
 
-      ${transfer ? `
+      ${transfer && !isFinalVat ? `
       <div class="payment-box">
-        <div class="payment-box-title">💳 Dane do przelewu bankowego (Termin: 24h)</div>
+        <div class="payment-box-title">💳 Dane do przelewu bankowego (Ważność proformy: 24h)</div>
         <div class="payment-row">
           <span class="payment-label">Numer rachunku:</span>
           <span class="payment-val">${escapeHtml(transfer.accountFormatted)}</span>
@@ -179,13 +193,22 @@ export async function sendReservationEmail({
 
       <div style="text-align: center;">
         <a href="${invoiceOnlineUrl}" class="action-btn" target="_blank">
-          📄 Zobacz Fakturę Proforma online
+          📄 ${isFinalVat ? 'Zobacz e-Fakturę VAT online' : 'Zobacz Fakturę Proforma online'}
         </a>
       </div>
 
       <div class="note-box">
-        <strong>Załącznik:</strong> Do niniejszej wiadomości załączono Fakturę Proforma w formacie PDF.<br>
-        Miejsce na warsztatach pozostaje zarezerwowane przez 24 godziny. Po zaksięgowaniu wpłaty otrzymasz potwierdzenie uczestnictwa, materiały wstępne oraz e-Fakturę VAT zgodną ze standardem KSeF.<br><br>
+        <strong>Załącznik:</strong> Do niniejszej wiadomości załączono ${isFinalVat ? 'e-Fakturę VAT' : 'Fakturę Proforma'} w formacie PDF.<br>
+        ${isMentoring
+          ? (isFinalVat
+              ? 'Twój termin sesji 1:1 został potwierdzony. Bezpośredni link do pokoju wideo oraz szczegóły spotkania otrzymasz w osobnym zaproszeniu kalendarzowym.<br><br><strong>Materiały przed spotkaniem:</strong> Jeśli chcesz, abyśmy omówili konkretny dokument, projekt lub pytanie, prześlij materiały przed sesją na adres <a href="mailto:lukasz.main@gmail.com" style="color: #0284c7; font-weight: 600;">lukasz.main@gmail.com</a>.'
+              : 'Faktura proforma jest ważna przez 24 godziny. Wybrany termin sesji 1:1 zostanie potwierdzony z chwilą zaksięgowania wpłaty — otrzymasz wtedy bezpośredni link do pokoju wideo w zaproszeniu kalendarzowym oraz e-Fakturę VAT zgodną ze standardem KSeF.<br><br><strong>Materiały przed spotkaniem:</strong> Po opłaceniu rezerwacji możesz przesłać materiały do omówienia przed sesją na adres <a href="mailto:lukasz.main@gmail.com" style="color: #0284c7; font-weight: 600;">lukasz.main@gmail.com</a>.')
+          : (isZeroPayment
+              ? 'Twój bezpłatny udział w cyklu warsztatowym został potwierdzony. Link do spotkania online oraz materiały wstępne prześlemy przed rozpoczęciem cyklu.'
+              : isPaidPaynow
+                ? 'Twoja płatność została zaksięgowana, a miejsce w grupie zostało zagwarantowane. Link do pierwszego spotkania online otrzymasz w zaproszeniu kalendarzowym, a materiały wstępne prześlemy przed startem cyklu.'
+                : 'Faktura proforma jest ważna przez 24 godziny. Miejsce w grupie zostaje zagwarantowane z chwilą zaksięgowania wpłaty — otrzymasz wtedy potwierdzenie, zaproszenie na spotkanie online oraz e-Fakturę VAT zgodną ze standardem KSeF.')
+        }<br><br>
         W razie jakichkolwiek pytań wystarczy odpowiedzieć bezpośrednio na tę wiadomość e-mail lub napisać na adres kontakt@pgproptech.com.
       </div>
     </div>
