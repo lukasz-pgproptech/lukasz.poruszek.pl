@@ -212,21 +212,41 @@
 
             @media (max-width: 768px) {
                 .legal-payment-hud {
-                    justify-content: center;
+                    left: max(8px, env(safe-area-inset-left, 8px));
+                    right: max(8px, env(safe-area-inset-right, 8px));
+                    bottom: max(4px, env(safe-area-inset-bottom, 4px));
+                    justify-content: space-between;
+                    flex-wrap: nowrap;
                     gap: 6px;
-                    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+                    padding: 4px 10px;
+                    background: rgba(8, 12, 16, 0.78);
+                    backdrop-filter: blur(8px);
+                    border: 1px solid rgba(255, 255, 255, 0.1);
+                    border-radius: 999px;
+                    opacity: 0.85;
                 }
                 .legal-payment-hud__left,
                 .legal-payment-hud__right {
-                    padding: 4px 10px;
-                    gap: 7px;
+                    background: transparent;
+                    backdrop-filter: none;
+                    border: none;
+                    border-radius: 0;
+                    padding: 0;
+                    gap: 5px;
+                    flex-wrap: nowrap;
+                    flex-shrink: 0;
                 }
                 .legal-payment-hud__link {
-                    font-size: 10px;
+                    font-size: 9px;
+                    white-space: nowrap;
+                    letter-spacing: 0.01em;
+                }
+                .legal-payment-hud__sep {
+                    font-size: 8px;
                 }
                 .legal-payment-hud__logo-paynow,
                 .legal-payment-hud__logo-card {
-                    height: 13px;
+                    height: 10px;
                 }
             }
 
