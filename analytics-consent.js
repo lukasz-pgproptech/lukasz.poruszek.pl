@@ -8,7 +8,7 @@
   const CONSENT_STORAGE_KEY = 'lp_cookie_consent_v1';
 
   window.LP_ANALYTICS_CONFIG = window.LP_ANALYTICS_CONFIG || {
-    ga4Id: 'G-XXXXXXXXXX',
+    ga4Id: 'G-SZLXXV6R9V',
     gadsId: 'AW-XXXXXXXXXX',
     gadsPurchaseLabel: ''
   };
