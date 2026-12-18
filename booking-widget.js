@@ -1181,8 +1181,15 @@
     }
 
     const consumerWaiver = document.getElementById('ws2-consumer-waiver');
+    const consentExecutionInput = document.getElementById('ws2-consent-execution');
     if (consumerWaiver) {
       consumerWaiver.style.display = (type === 'individual') ? 'flex' : 'none';
+    }
+    if (consentExecutionInput) {
+      consentExecutionInput.required = (type === 'individual');
+      if (type !== 'individual') {
+        consentExecutionInput.classList.remove('checkbox-error');
+      }
     }
   };
 
@@ -1308,6 +1315,19 @@
       setTimeout(() => consentTerms.classList.remove('checkbox-error'), 3500);
       consentTerms.focus();
       alert('Aby złożyć zamówienie, prosimy o zaznaczenie akceptacji Regulaminu oraz Polityki Prywatności.');
+      return;
+    }
+
+    const consentExecutionInput = document.getElementById('ws2-consent-execution');
+    if (step2BuyerType === 'individual' && consentExecutionInput && !consentExecutionInput.checked) {
+      const consentGroup = document.querySelector('.legal-consent-group');
+      if (consentGroup && typeof consentGroup.scrollIntoView === 'function') {
+        consentGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      consentExecutionInput.classList.add('checkbox-error');
+      setTimeout(() => consentExecutionInput.classList.remove('checkbox-error'), 3500);
+      consentExecutionInput.focus();
+      alert('Aby złożyć zamówienie jako osoba prywatna, prosimy o zaznaczenie zgody na rozpoczęcie świadczenia usługi i dostarczenie treści cyfrowych przed upływem 14 dni.');
       return;
     }
 
@@ -1773,6 +1793,12 @@
     if (consentTerms) {
       consentTerms.addEventListener('change', function () {
         consentTerms.classList.remove('checkbox-error');
+      });
+    }
+    const consentExecutionEl = document.getElementById('ws2-consent-execution');
+    if (consentExecutionEl) {
+      consentExecutionEl.addEventListener('change', function () {
+        consentExecutionEl.classList.remove('checkbox-error');
       });
     }
 
