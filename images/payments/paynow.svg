@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 34" role="img" aria-label="Paynow">
+  <text x="2" y="21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.6" fill="#ffffff">paynow</text>
+  <rect x="2" y="27" width="26.5" height="3.5" fill="#e42313"/>
+  <rect x="28.5" y="27" width="26.5" height="3.5" fill="#f39200"/>
+  <rect x="55" y="27" width="26.5" height="3.5" fill="#009640"/>
+  <rect x="81.5" y="27" width="26.5" height="3.5" fill="#0072bc"/>
+</svg>

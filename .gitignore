@@ -41,7 +41,8 @@ server.log
 data/
 
 # Screenshoty i obrazy robocze
-images/
+images/*
+!images/payments/
 
 # Tymczasowe
 temp_prism/
