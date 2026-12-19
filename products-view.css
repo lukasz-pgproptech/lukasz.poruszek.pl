@@ -371,6 +371,8 @@ body.is-modal-open #products-view-container,
     overflow: hidden;
     scrollbar-width: none;
     pointer-events: none !important;
+    perspective: none;
+    transform-style: flat;
     transform: none !important;
   }
 
@@ -390,6 +392,8 @@ body.is-modal-open #products-view-container,
   }
 
   .product-item {
+    position: relative;
+    z-index: 5;
     pointer-events: auto !important;
   }
 
@@ -509,6 +513,8 @@ body.is-modal-open #products-view-container,
   }
 
   .mobile-product-actions {
+    position: relative;
+    z-index: 5;
     display: flex;
     align-items: center;
     gap: 10px;
