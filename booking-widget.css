@@ -1117,6 +1117,38 @@ body:has(.booking-modal-overlay.is-visible) .menuBtn {
             margin-top: 4px;
         }
 
+        .coupon-label-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .coupon-promo-hint {
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 500;
+            color: #475569;
+            cursor: pointer;
+            text-decoration: underline;
+            text-decoration-color: rgba(15, 23, 42, 0.25);
+            text-underline-offset: 2px;
+            transition: color 0.16s ease, text-decoration-color 0.16s ease;
+        }
+
+        .coupon-promo-hint:hover {
+            color: #0f172a;
+            text-decoration-color: #0f172a;
+        }
+
+        .coupon-group.has-coupon .coupon-promo-hint {
+            display: none !important;
+        }
+
         .coupon-box {
             display: flex;
             flex-direction: column;

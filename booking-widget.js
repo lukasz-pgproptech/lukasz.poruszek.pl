@@ -893,7 +893,11 @@
     const applyBtn = document.getElementById('ws-coupon-btn');
     const couponGroup = document.getElementById('couponGroup');
     if (!input) return;
-    const code = input.value.trim().toUpperCase();
+    let code = input.value.trim().toUpperCase();
+    if (code === 'SWIETA') {
+      code = 'ŚWIĘTA';
+      input.value = code;
+    }
 
     if (!code) {
       activeCoupon = null;
@@ -1636,11 +1640,20 @@
   // OTWIERANIE I ZAMYKANIE MODALU
   let originSceneSnap = null;
   let isProgrammaticModalOpen = false;
+  let pendingPromoCode = null;
 
-  window.openBookingModal = function (tab) {
+  function normalizePromoCode(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    const cleaned = raw.trim().toUpperCase();
+    if (!cleaned) return '';
+    return cleaned === 'SWIETA' ? 'ŚWIĘTA' : cleaned;
+  }
+
+  window.openBookingModal = function (tab, options) {
     const overlay = document.getElementById('booking-modal-overlay');
     if (!overlay) return;
 
+    const opts = (options && typeof options === 'object') ? options : {};
     isProgrammaticModalOpen = true;
 
     // Trójwymiarowa animacja WebGL działa nieprzerwanie w tle z 60 FPS
@@ -1672,11 +1685,26 @@
       window.hideScene2Hotspots();
     }
 
+    let normalizedTab = null;
     if (tab) {
-      const normalizedTab = (tab === 'workshops' || tab === 'warsztaty') ? 'warsztaty' :
-                            (tab === 'career' || tab === 'kariera') ? 'kariera' : 'biznes';
+      normalizedTab = (tab === 'workshops' || tab === 'warsztaty') ? 'warsztaty' :
+                      (tab === 'career' || tab === 'kariera') ? 'kariera' : 'biznes';
       window.switchBookingTab(normalizedTab);
     }
+
+    if (opts.groupId && (!normalizedTab || normalizedTab === 'warsztaty') && typeof window.switchWorkshopGroup === 'function') {
+      window.switchWorkshopGroup(opts.groupId);
+    }
+
+    const promoToApply = normalizePromoCode(opts.promoCode || pendingPromoCode);
+    if (promoToApply && (!normalizedTab || normalizedTab === 'warsztaty')) {
+      const couponInput = document.getElementById('ws-coupon-input');
+      if (couponInput && (!activeCoupon || activeCoupon.code !== promoToApply)) {
+        couponInput.value = promoToApply;
+        window.applyCoupon();
+      }
+    }
+
     renderCalendar();
     updatePriceDisplay();
 
@@ -1685,7 +1713,7 @@
     isModalOpen = true;
     window.isModalOpen = true;
     if (window.trackFunnelEvent) {
-      window.trackFunnelEvent('open_booking_modal', { tab: tab || 'biznes' });
+      window.trackFunnelEvent('open_booking_modal', { tab: tab || 'biznes', promo_code: promoToApply || undefined });
     }
 
     // Tylko jeśli użytkownik NIE jest w Scenie 2, synchronizujemy widok z Hotspotem DNA Sceny 1
@@ -1802,9 +1830,22 @@
       });
     }
 
-    // Sprawdzenie powrotu z bramki płatności Paynow (?payment=success|cancel|error)
+    // Sprawdzenie powrotu z bramki płatności Paynow (?payment=success|cancel|error) oraz kodu promo z URL (?kod=SWIETA)
     try {
       const params = new URLSearchParams(window.location.search);
+      const urlPromo = normalizePromoCode(params.get('kod') || params.get('coupon') || '');
+      if (urlPromo) {
+        pendingPromoCode = urlPromo;
+        const couponInput = document.getElementById('ws-coupon-input');
+        if (couponInput && !couponInput.value) {
+          couponInput.value = urlPromo;
+        }
+        if (params.get('otworz') === '1' && !params.get('payment')) {
+          setTimeout(() => {
+            window.openBookingModal('warsztaty', { promoCode: urlPromo });
+          }, 250);
+        }
+      }
       const paymentStatusParam = params.get('payment');
       if (paymentStatusParam === 'success' || paymentStatusParam === 'cancel' || paymentStatusParam === 'error') {
         const orderId = params.get('order') || '';
@@ -1916,10 +1957,53 @@
     } catch (e) {}
   }
 
+  window.applyChristmasPromo = function () {
+    const input = document.getElementById('ws-coupon-input');
+    if (!input) return;
+    input.value = 'ŚWIĘTA';
+    window.applyCoupon();
+  };
+
+  function syncPromoHintVisibility() {
+    const hint = document.getElementById('ws-promo-hint-btn');
+    if (!hint) return;
+    const isWorkshop = bookingContext === 'workshop';
+    hint.style.display = isWorkshop ? '' : 'none';
+  }
+
+  function handleBookingHashNavigation() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('payment')) return;
+      const hash = (window.location.hash || '').toLowerCase();
+      if (hash !== '#styczen' && hash !== '#zapisy') return;
+
+      const openTarget = () => {
+        window.openBookingModal('warsztaty', {
+          promoCode: 'ŚWIĘTA',
+          groupId: hash === '#styczen' ? 'january' : undefined
+        });
+      };
+
+      let tries = 0;
+      const waitReady = () => {
+        const ready = Boolean(window.appStore && window.appStore.state && window.appStore.state.started);
+        if (ready || tries >= 40) {
+          setTimeout(openTarget, ready ? 250 : 0);
+        } else {
+          tries += 1;
+          setTimeout(waitReady, 200);
+        }
+      };
+      waitReady();
+    } catch (e) {}
+  }
+
   // PĘTLA SYNCHRONIZACYJNA ZE STANEM 3D (hotspotDna)
   function startSyncLoop() {
     function checkSync() {
       try {
+        syncPromoHintVisibility();
         if (window.appStore && window.appStore.state && window.appStore.state.navigation) {
           const hotspotActive = Boolean(window.appStore.state.navigation.hotspotDna);
           const overlay = document.getElementById('booking-modal-overlay');
@@ -1946,13 +2030,17 @@
     requestAnimationFrame(checkSync);
   }
 
+  window.addEventListener('hashchange', handleBookingHashNavigation);
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       initModalEvents();
       startSyncLoop();
+      handleBookingHashNavigation();
     });
   } else {
     initModalEvents();
     startSyncLoop();
+    handleBookingHashNavigation();
   }
 })();

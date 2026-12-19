@@ -1073,13 +1073,82 @@
     requestAnimationFrame(checkState);
   }
 
+  // Obsługa kotwic z reklam Google Ads (#warsztaty, #program) na oryginalnej stronie 3D
+  function handleProductsHashNavigation() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('payment')) return;
+      const hash = (window.location.hash || '').toLowerCase();
+      if (hash !== '#warsztaty' && hash !== '#program') return;
+
+      const jump = () => {
+        if (hash === '#program') {
+          if (typeof window.navigateFromMenu === 'function') {
+            window.navigateFromMenu('workshops');
+          }
+          return;
+        }
+        // #warsztaty -> przejście do Sceny 2 (Krystaliczna Macierz / Warsztaty AI)
+        if (window.appStore && window.appStore.state && window.appStore.state.navigation) {
+          window.appStore.state.navigation.menu = false;
+          window.appStore.state.navigation.hotspotDna = false;
+          window.appStore.state.navigation.hotspotStalk = false;
+          window.appStore.state.navigation.hotspotKernel = false;
+        }
+        const snap = window.getSnapPos ? window.getSnapPos('science', 'data') : (window.innerWidth <= 768 ? 2928 : 3906);
+        if (window.swipeHandler) {
+          window.swipeHandler.position = snap;
+          window.swipeHandler.target = snap;
+          window.swipeHandler.vel = 0;
+          if (typeof window.swipeHandler.scrollTo === 'function') {
+            window.swipeHandler.scrollTo(snap, { direct: true });
+          }
+        }
+        if (window.scrollHandler) {
+          if (typeof window.scrollHandler.scrollTo === 'function') {
+            window.scrollHandler.scrollTo(snap, { direct: true });
+          } else if (window.scrollHandler.position !== undefined) {
+            window.scrollHandler.position = snap;
+          }
+        }
+        if (window.appStore && window.appStore.state && window.appStore.state.scroll) {
+          window.appStore.state.scroll.position = snap;
+          window.appStore.state.scroll.positionPrev = snap;
+        }
+        setSectionState(true);
+        if (typeof window.selectProduct === 'function') {
+          window.selectProduct('workshops', true);
+        }
+      };
+
+      let tries = 0;
+      const waitReady = () => {
+        const ready = Boolean(
+          window.appStore && window.appStore.state && window.appStore.state.started &&
+          window.getSnapPos && (window.scrollHandler || window.swipeHandler)
+        );
+        if (ready || tries >= 50) {
+          setTimeout(jump, ready ? 350 : 0);
+        } else {
+          tries += 1;
+          setTimeout(waitReady, 200);
+        }
+      };
+      waitReady();
+    } catch (e) {}
+  }
+
+  window.addEventListener('hashchange', handleProductsHashNavigation);
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       initProductsView();
       startSyncLoop();
+      handleProductsHashNavigation();
     });
   } else {
     initProductsView();
     startSyncLoop();
+    handleProductsHashNavigation();
   }
 })();
