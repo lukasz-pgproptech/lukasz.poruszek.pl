@@ -1641,6 +1641,7 @@
   let originSceneSnap = null;
   let isProgrammaticModalOpen = false;
   let pendingPromoCode = null;
+  let modalOpenedAt = 0;
 
   function normalizePromoCode(raw) {
     if (!raw || typeof raw !== 'string') return '';
@@ -1655,6 +1656,7 @@
 
     const opts = (options && typeof options === 'object') ? options : {};
     isProgrammaticModalOpen = true;
+    modalOpenedAt = Date.now();
 
     // Trójwymiarowa animacja WebGL działa nieprzerwanie w tle z 60 FPS
     window.is3DRenderingPaused = false;
@@ -1716,6 +1718,20 @@
       window.trackFunnelEvent('open_booking_modal', { tab: tab || 'biznes', promo_code: promoToApply || undefined });
     }
 
+    const shouldDeferHistory = !inSection2 && !(window.appStore && window.appStore.state && window.appStore.state.currentCategory === 'science');
+    const pushModalHistory = () => {
+      if (opts.fromHistory || !isModalOpen) return;
+      try {
+        if (!window.history.state || window.history.state.lpOverlay !== 'booking') {
+          window.history.pushState({ lpOverlay: 'booking' }, '', window.location.href);
+        }
+      } catch (e) {}
+    };
+
+    if (!shouldDeferHistory) {
+      pushModalHistory();
+    }
+
     // Tylko jeśli użytkownik NIE jest w Scenie 2, synchronizujemy widok z Hotspotem DNA Sceny 1
     if (!inSection2) {
       try {
@@ -1741,11 +1757,16 @@
             window.appStore.state.navigation.hotspotDna = true;
           }
         } catch (e) {}
-      }, 150);
+        if (shouldDeferHistory) {
+          pushModalHistory();
+        }
+      }, 220);
     }
   };
 
-  window.closeBookingModal = function () {
+  window.closeBookingModal = function (options) {
+    const opts = (options && typeof options === 'object') ? options : {};
+    const wasOpen = Boolean(isModalOpen);
     const overlay = document.getElementById('booking-modal-overlay');
     if (overlay) {
       overlay.classList.remove('is-visible');
@@ -1756,8 +1777,8 @@
     isProgrammaticModalOpen = false;
     window.is3DRenderingPaused = false;
 
-    // Przywrócenie widoczności orbitalnych przycisków 3D w Scenie 2 (wyłącznie gdy sekcja 2 jest aktywna)
-    if (window.isSection2Active || originSceneSnap !== null) {
+    // Przywrócenie widoczności orbitalnych przycisków 3D w Scenie 2 (wyłącznie na desktopie, gdy sekcja 2 jest aktywna)
+    if (window.innerWidth > 768 && (window.isSection2Active || originSceneSnap !== null)) {
       if (typeof window.showScene2Hotspots === 'function') {
         window.showScene2Hotspots();
       }
@@ -1772,6 +1793,14 @@
         window.appStore.state.navigation.hotspotDna = false;
       }
     } catch (e) {}
+
+    if (wasOpen && !opts.fromHistory) {
+      try {
+        if (window.history.state && window.history.state.lpOverlay === 'booking') {
+          window.history.back();
+        }
+      } catch (e) {}
+    }
 
     if (originSceneSnap !== null) {
       const targetSnap = originSceneSnap;
@@ -2030,7 +2059,35 @@
     requestAnimationFrame(checkSync);
   }
 
-  window.addEventListener('hashchange', handleBookingHashNavigation);
+  function handleBookingHistoryChange(e) {
+    try {
+      const state = e && e.state ? e.state : window.history.state;
+      if (isModalOpen && (!state || state.lpOverlay !== 'booking')) {
+        window.closeBookingModal({ fromHistory: true });
+      }
+    } catch (err) {}
+  }
+
+  window.addEventListener('popstate', handleBookingHistoryChange);
+
+  window.addEventListener('hashchange', function () {
+    try {
+      const h = (window.location.hash || '').toLowerCase();
+      if (isModalOpen && (Date.now() - modalOpenedAt) > 800 && (h === '' || h === '#' || h === '#/')) {
+        window.closeBookingModal({ fromHistory: true });
+      }
+    } catch (err) {}
+    handleBookingHashNavigation();
+  });
+
+  window.addEventListener('pageshow', function (e) {
+    if (e && e.persisted && isModalOpen) {
+      const state = window.history.state;
+      if (!state || state.lpOverlay !== 'booking') {
+        window.closeBookingModal({ fromHistory: true });
+      }
+    }
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {

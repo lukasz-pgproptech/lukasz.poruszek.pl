@@ -421,13 +421,25 @@
     } catch (e) {}
   }
 
-  window.showProductDetail = function (productId) {
+  let detailOpenedAt = 0;
+
+  window.showProductDetail = function (productId, options) {
+    const opts = (options && typeof options === 'object') ? options : {};
     productId = productId || window.currentScene2Product || 'workshops';
     currentProductId = productId;
     window.currentScene2Product = productId;
     window.isDetailViewOpen = true;
+    detailOpenedAt = Date.now();
     currentStepIndex = 0;
     renderTimelineView(productId, 0);
+
+    if (!opts.fromHistory) {
+      try {
+        if (!window.history.state || window.history.state.lpOverlay !== 'detail') {
+          window.history.pushState({ lpOverlay: 'detail', productId }, '', window.location.href);
+        }
+      } catch (e) {}
+    }
 
     if (typeof window.selectProduct === 'function') {
       window.selectProduct(productId, true);
@@ -477,7 +489,9 @@
     update3DHotspotText(productId);
   };
 
-  window.hideProductDetail = function () {
+  window.hideProductDetail = function (options) {
+    const opts = (options && typeof options === 'object') ? options : {};
+    const wasOpen = Boolean(window.isDetailViewOpen);
     window.isDetailViewOpen = false;
 
     if (typeof window.selectProduct === 'function') {
@@ -505,11 +519,20 @@
       window.view.menuBtn.object.visible = true;
     }
 
-    // Płynny powrót widżetu 3D do bazowej pozycji w Scenie 2 (na desktopie)
+    const appState = window.appStore && window.appStore.state ? window.appStore.state : null;
+    const curSec = appState ? (appState.currentSection || (appState.navigation && appState.navigation.currentSection)) : null;
+    const curSub = appState ? appState.currentSubSection : null;
+    const awayFromScene2 = Boolean(curSec === 'landing' || curSec === 'hero' || curSub === 'dna');
+
+    if (awayFromScene2) {
+      setSectionState(false);
+    }
+
+    // Płynny powrót widżetu 3D do bazowej pozycji w Scenie 2 (na desktopie, gdy nadal jesteśmy w Scenie 2)
     try {
       if (window.view && window.view.sections && window.view.sections[1] && window.view.sections[1].data) {
         const s2 = window.view.sections[1].data;
-        if (window.innerWidth <= 768) {
+        if (window.innerWidth <= 768 || awayFromScene2) {
           if (s2.hotspot && s2.hotspot.hide) s2.hotspot.hide({ delay: 0 });
           if (s2.moreHotspot && s2.moreHotspot.hide) s2.moreHotspot.hide({ delay: 0 });
         } else {
@@ -527,6 +550,14 @@
     } catch (e) {}
 
     update3DHotspotText(currentProductId);
+
+    if (wasOpen && !opts.fromHistory) {
+      try {
+        if (window.history.state && window.history.state.lpOverlay === 'detail') {
+          window.history.back();
+        }
+      } catch (e) {}
+    }
   };
 
   // -------------------------------------------------------------
@@ -1035,8 +1066,15 @@
         : null;
       const currentSubSection = appState ? appState.currentSubSection : null;
 
-      // Jeśli użytkownik ma otwarty widok szczegółowy (oś czasu / deep dive), NIE wyłączaj kontenera produktów!
+      // Jeśli użytkownik ma otwarty widok szczegółowy (oś czasu / deep dive),
+      // ale historia przeglądarki lub router cofnął scenę na Home/DNA — zamknij overlay zamiast nakładać go na Home.
       if (window.isDetailViewOpen) {
+        const awayFromScene2 = Boolean(currentSection === 'landing' || currentSection === 'hero' || currentSubSection === 'dna');
+        if (awayFromScene2 && (Date.now() - detailOpenedAt) > 800) {
+          window.hideProductDetail({ fromHistory: true });
+          requestAnimationFrame(checkState);
+          return;
+        }
         if (!isSectionActive) {
           setSectionState(true);
         }
@@ -1072,6 +1110,44 @@
     }
     requestAnimationFrame(checkState);
   }
+
+  // Obsługa przycisku Cofnij / Dalej (Safari, Chrome, Android Back) dla widoku osi narracyjnej 01-06
+  function handleDetailHistoryChange(e) {
+    try {
+      const state = e && e.state ? e.state : window.history.state;
+      if (window.isDetailViewOpen) {
+        if (!state || (state.lpOverlay !== 'detail' && state.lpOverlay !== 'booking')) {
+          window.hideProductDetail({ fromHistory: true });
+        }
+      } else if (state && state.lpOverlay === 'detail') {
+        window.showProductDetail(state.productId || currentProductId || 'workshops', { fromHistory: true });
+      }
+    } catch (err) {}
+  }
+
+  window.addEventListener('popstate', handleDetailHistoryChange);
+
+  window.addEventListener('hashchange', function () {
+    try {
+      // Zamknij menu hamburgera przy zmianie trasy w historii
+      if (window.appStore && window.appStore.state && window.appStore.state.navigation && window.appStore.state.navigation.menu) {
+        window.appStore.state.navigation.menu = false;
+      }
+      const h = (window.location.hash || '').toLowerCase();
+      if (window.isDetailViewOpen && (Date.now() - detailOpenedAt) > 800 && (h === '' || h === '#' || h === '#/')) {
+        window.hideProductDetail({ fromHistory: true });
+      }
+    } catch (err) {}
+  });
+
+  window.addEventListener('pageshow', function (e) {
+    if (e && e.persisted) {
+      const state = window.history.state;
+      if (window.isDetailViewOpen && (!state || (state.lpOverlay !== 'detail' && state.lpOverlay !== 'booking'))) {
+        window.hideProductDetail({ fromHistory: true });
+      }
+    }
+  });
 
   // Obsługa kotwic z reklam Google Ads (#warsztaty, #program) na oryginalnej stronie 3D
   function handleProductsHashNavigation() {
